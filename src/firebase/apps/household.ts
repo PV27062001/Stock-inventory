@@ -148,7 +148,11 @@ export const getMoneyMonth = async (uid: string, month: string) =>
     b.date.localeCompare(a.date)
   );
 
-export const addMoneyEntry = (uid: string, entry: Omit<MoneyEntry, 'id' | 'month'>) =>
-  setDoc(doc(col(uid, 'moneyEntries')), { ...entry, month: entry.date.slice(0, 7), createdAt: serverTimestamp() });
+/** Saves a new entry and returns its id, so the screen can offer Undo. */
+export const addMoneyEntry = async (uid: string, entry: Omit<MoneyEntry, 'id' | 'month'>) => {
+  const target = doc(col(uid, 'moneyEntries'));
+  await setDoc(target, { ...entry, month: entry.date.slice(0, 7), createdAt: serverTimestamp() });
+  return target.id;
+};
 
 export const deleteMoneyEntry = (uid: string, id: string) => deleteDoc(ref(uid, 'moneyEntries', id));

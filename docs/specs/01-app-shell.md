@@ -20,8 +20,7 @@ banners, and notifications.
 - `src/modules/registry.ts`: `MODULES` (id, name, Tamil name, description, icon, `colorVar`,
   `homePath`, bottom-nav `tabs`) and `getModule`. Launcher order: Personal, Medicines, Milk, Money,
   Ledger. Money has tabs Month / Bills; Ledger's Rentals tab appears only when `RENTALS_ENABLED`.
-- `src/components/apps/shared.tsx`: pieces shared by Medicines, Milk and Money (`NumberDialog`
-  number-pad entry, `MonthSwitcher`, `StatTile`, `LoadingNote`, `ErrorNote`, `fieldClass`).
+- `src/components/apps/shared.tsx`: pieces shared by Medicines, Milk and Money (`NumberDialog`: a bottom sheet with the on-screen `Keypad`; `useUndo`: the Saved bar with Undo; `StatusBadge`; `Bi` English + Tamil label; `MonthSwitcher`, `StatTile`, `LoadingNote`, `ErrorNote`, `fieldClass`).
   `src/lib/dates.ts`: local-time day/month keys (never `toISOString`, which is UTC) and ₹ format.
 - `src/modules/module-paths.ts`: which route prefixes belong to which app (`moduleIdForPath`), and
   `moduleScript()`, the same rule as head-script source. No React, so the layout can use it.

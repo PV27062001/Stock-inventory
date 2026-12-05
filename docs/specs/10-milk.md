@@ -8,14 +8,22 @@ Record the daily milk with one tap and know the month's bill.
 ## Screens
 | Route | What it does |
 |---|---|
-| `/milk` | App home (`ModuleHeader`: Apps, Settings). Opens on **today**: a coloured card shows the selected day and what was entered ("1½ litres · ₹78", "No milk" or "Not entered yet"). **How much milk?**: eight litre buttons ¼ ½ ¾ 1 1¼ 1½ 1¾ 2 (one tap saves, the chosen one is filled), "No milk", and "Other amount" (number pad for 2.5, 3…). **Calendar**: month grid with each day's litres; tap a day to select it (the page scrolls back to the buttons; "Back to today" returns); future days are disabled; changing month selects today or that month's last day. **Bill**: litres and amount for the month, "Share bill" (WhatsApp text, to the milkman's number when set) and "Mark as paid" (tap again to undo). A row with the milkman, price and usual litres opens setup. Empty state: "Set up milk". |
+| `/milk` | App home (`ModuleHeader`: Apps, Settings). Opens on **today**: a card with the day's litres (44px), amount and supplier, and a Saved / Due badge. **How much today?**: four 80px buttons ½ 1 1½ 2 L (one tap saves and shows Undo; the usual amount is marked), **Other** (keypad sheet) and **No milk**. Month tiles (litres, To pay / Paid) link to the full month. **This week**: the six days before today; tapping one selects it for the big buttons ("Back to today" returns). Links: Full month & bill, the supplier (settings). |
+| `/milk/month` | Full month (`PageHeader`, Back to `/milk`): month switcher, the bill (days, litres, amount, Paid / To pay badge), **Share bill** (WhatsApp) and **Mark paid** / Not paid?, and the calendar; tapping a day opens the keypad sheet with ½–2 L presets (0 = no milk). |
 | `/milk/settings` | Price per litre, usual litres (chips ¼–2 or typed), milkman's name and mobile. Back to `/milk`. |
+
+## Design (Dec 2026 redesign for older users)
+- Header and bottom bar unchanged (`ModuleHeader` / `PageHeader`, app font). Inside: today first, the main task in one tap, text 18px, key numbers 32–44px, every target ≥ 56px (main actions 64–80px), every button with an icon, English and Tamil (`Bi`).
+- Status is a `StatusBadge`: tint + icon + both languages (✓ Saved · சேமித்தது, ⏰ Due · நிலுவை). Colours `--ok` / `--warn`.
+- Every change shows `useUndo`'s bar (6 s, 56px Undo) instead of asking "Are you sure?" first.
+- Numbers are entered on the shared bottom-sheet keypad (`NumberDialog` / `Keypad`), never the phone keyboard.
 
 ## Rules
 - Each day keeps the price it was first saved with, so changing the price never rewrites old
   months. The bill = Σ litres × that day's rate.
 - Calendar days are at least 44px wide at 360px (no gaps, 8px card padding).
-- Litres show as fractions (`litreText`: 1.5 → "1½").
+- Litres show as fractions (`litreText` in `src/lib/milk.ts`: 1.5 → "1½").
+- The week list can reach into last month, so the home screen loads both months when needed.
 
 ## Data (`src/firebase/apps/household.ts`)
 - `users/{uid}/milkSettings/main`: `supplier`, `phone`, `rate`, `defaultLitres`.

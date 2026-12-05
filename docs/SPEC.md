@@ -97,7 +97,9 @@ Android phone ── Capacitor shell (APK) ──loads──▶ live site on Ver
 
 ### Colour and theme
 - Use only theme tokens from `globals.css` (`background`, `card`, `foreground`, `primary`, `muted`,
-  `border`, `destructive`, `brand-green`, `brand-amber`). No raw hex colours in new code.
+  `border`, `destructive`, `ok`, `warn`, `brand-green`, `brand-amber`). No raw hex colours in new code.
+- Status text uses `ok` (done, paid) and `warn` (due, running out); both pass 4.5:1 in light and
+  dark. `brand-amber` is too light for text on white.
 - Each app has a colour token `--module-<id>`; `--app-bar` is the current app's colour (blue
   Personal, rose Medicines, teal Milk, purple Money, green Ledger, from `data-module`; blue on the
   launcher and Settings). Every app colour must be dark enough for white status-bar icons. It stays dark

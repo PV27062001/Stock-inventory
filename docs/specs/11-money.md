@@ -8,10 +8,17 @@ Know what came in, what went out and which bills are still to pay this month.
 ## Screens
 | Route | What it does |
 |---|---|
-| `/money` | Month tab (`ModuleHeader`: Apps, Settings). Month switcher; tiles Came in / Spent; the balance ("Left this month" or "Spent more than came in"); big "Came in" and "Spent" buttons; a Bills card (to pay / all paid); the month's entries with a delete button (asks first). |
-| `/money/bills` | Bills tab (`ModuleHeader` with "Add"). Month switcher; tiles To pay / Paid; each bill with its due date for that month ("Was due" in red when late), "Pay" (number dialog with the usual amount, changeable) or "Paid" (tap to undo, asks first). Tap a name to edit. Empty state: "Add bill". |
-| `/money/add?type=income\|expense` | Came in / Spent switch, amount (number pad), what for (chips), when (Today, Yesterday or a date, never in the future), optional note. Started from a past month, the date defaults to that month's last day. |
+| `/money` | Month tab (`ModuleHeader`: Apps, Settings). Month switcher; tiles **Spent today** (or Came in, for a past month) and **Spent in <month>**; a line "Came in ₹… · Left ₹…" (or "Over by"); an 80px **Add spending** and a 56px **Add income**; the Bills row; the month's entries with category icon, English and Tamil. Delete is immediate with Undo. After adding, the Undo bar says what was saved. |
+| `/money/bills` | Bills tab (`ModuleHeader` with "Add"). Month switcher; "<month> bills", paid so far, and the amount left (or All paid). One card per bill, unpaid first: category icon, name, Tamil, due date ("Was due" in red when late), amount, a badge Due / Late / Paid, and **Pay** (keypad sheet with the usual amount, saves as Paid with Undo). A paid bill offers "Not paid?" (with Undo). Tap a bill to edit it. |
+| `/money/add?type=income\|expense` | Two steps. **Step 1**: Spent / Came in switch, the amount on the on-screen keypad with quick amounts (₹50–500 spent, ₹500–10,000 came in), Next. **Step 2**: "← ₹250" back, date chips Today / Yesterday (or another date below), and a 3-column grid of category tiles (icon, English, Tamil); **tapping a tile saves** and returns to `/money` with Undo. Optional note behind "Add a note". Started from a past month, the date starts on that month's last day. |
 | `/money/bill?id=` | Add or edit a bill: which bill (chips: EB, water, gas, rent, school fees, chit fund…), optional name, usual amount, due day (1–31). Edit has a red "Delete" in the top bar; past payments stay. |
+
+## Design (Dec 2026 redesign for older users)
+- Header and bottom bar unchanged (`ModuleHeader` / `PageHeader`, app font). Inside: today first, the main task in one tap, text 18px, key numbers 32–44px, every target ≥ 56px (main actions 64–80px), every button with an icon, English and Tamil (`Bi`).
+- Status is a `StatusBadge`: tint + icon + both languages (✓ Saved · சேமித்தது, ⏰ Due · நிலுவை). Colours `--ok` / `--warn`.
+- Every change shows `useUndo`'s bar (6 s, 56px Undo) instead of asking "Are you sure?" first.
+- Numbers are entered on the shared bottom-sheet keypad (`NumberDialog` / `Keypad`), never the phone keyboard.
+- Category names, Tamil names and icons: `src/lib/household-labels.ts` (the English name is what is stored).
 
 ## Rules
 - Spent = spending entries + bills paid that month.
@@ -20,6 +27,7 @@ Know what came in, what went out and which bills are still to pay this month.
 ## Data (`src/firebase/apps/household.ts`)
 - `users/{uid}/bills/{id}`: `name`, `category`, `amount`, `dueDay`.
 - `users/{uid}/billPayments/{billId}_{YYYY-MM}`: `billId`, `month`, `amount`, `paidAt`.
+- `addMoneyEntry` returns the new id (used for Undo); the add screen hands it to `/money` in `sessionStorage` (`money-added`, `src/lib/money.ts`).
 - `users/{uid}/moneyEntries/{id}`: `type` (`income`/`expense`), `amount`, `category`, `note`,
   `date`, `month`.
 

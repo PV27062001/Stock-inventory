@@ -1,9 +1,9 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
-import { AlertTriangle, ChevronLeft, ChevronRight, Loader2, type LucideIcon } from 'lucide-react';
-import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
+import * as DialogPrimitive from '@radix-ui/react-dialog';
+import { AlertTriangle, Check, ChevronLeft, ChevronRight, Clock, Delete, Loader2, Undo2, X, type LucideIcon } from 'lucide-react';
 import { monthKey, monthLabel, shiftMonth } from '@/lib/dates';
 
 /**
@@ -31,7 +31,7 @@ export const pill = (kind: 'filled' | 'tonal' | 'outline' = 'filled', size: 'md'
 
 /** Choice chips (categories, quick amounts): selected = app colour. */
 export const chip = (active: boolean) =>
-  `h-12 rounded-full px-4 text-base font-semibold transition-colors ${
+  `min-h-14 rounded-full px-5 text-lg font-semibold transition-colors ${
     active ? 'bg-primary text-primary-foreground shadow-sm' : 'bg-secondary text-foreground ring-1 ring-border/70'
   }`;
 
@@ -170,9 +170,160 @@ export function StatTile({ label, value, tone = 'default' }: { label: string; va
   );
 }
 
+/** English with the Tamil name underneath, as on every button and title in these apps. */
+export function Bi({ en, ta, className = '' }: { en: string; ta?: string; className?: string }) {
+  return (
+    <span className={`flex min-w-0 flex-col leading-tight ${className}`}>
+      <span className="truncate">{en}</span>
+      {ta && <span className="truncate text-sm font-medium opacity-80">{ta}</span>}
+    </span>
+  );
+}
+
+const STATUS = {
+  ok: { cls: 'bg-ok/15 text-ok', icon: Check },
+  warn: { cls: 'bg-warn/15 text-warn', icon: Clock },
+  muted: { cls: 'bg-secondary text-muted-foreground', icon: Clock },
+};
+
+/** Status is never colour alone: a tint, an icon and the word in both languages. */
+export function StatusBadge({ tone, en, ta, icon }: { tone: keyof typeof STATUS; en: string; ta: string; icon?: LucideIcon }) {
+  const Icon = icon ?? STATUS[tone].icon;
+  return (
+    <span className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1.5 text-base font-bold ${STATUS[tone].cls}`}>
+      <Icon className="h-4 w-4" aria-hidden />
+      {en} · {ta}
+    </span>
+  );
+}
+
+type UndoState = { id: number; message: string; ta?: string; undo: () => void | Promise<void> };
+
 /**
- * Number entry for amounts and litres: opens the number pad (decimal), quick-pick chips, and two
- * big buttons. Returns the number through `onSave`; an empty or invalid value is not accepted.
+ * "Saved" bar with a big Undo, shown after every change instead of asking "Are you sure?" first.
+ * It stays 6 seconds. `aboveNav` lifts it over the app's bottom bar.
+ */
+export function useUndo({ aboveNav = false }: { aboveNav?: boolean } = {}) {
+  const [state, setState] = useState<UndoState | null>(null);
+  const [undoing, setUndoing] = useState(false);
+
+  useEffect(() => {
+    if (!state) return;
+    const t = setTimeout(() => setState((s) => (s?.id === state.id ? null : s)), 6000);
+    return () => clearTimeout(t);
+  }, [state]);
+
+  const show = useCallback((message: string, undo: UndoState['undo'], ta?: string) => {
+    setState({ id: Date.now(), message, ta, undo });
+  }, []);
+
+  const bar = state ? (
+    <div
+      role="status"
+      aria-live="polite"
+      className={`fixed inset-x-0 z-[65] mx-auto max-w-md px-3 ${
+        aboveNav ? 'bottom-[calc(env(safe-area-inset-bottom)+5.5rem)]' : 'bottom-[calc(env(safe-area-inset-bottom)+1rem)]'
+      }`}
+    >
+      <div className="flex items-center gap-3 rounded-2xl bg-foreground py-2 pl-4 pr-2 text-background shadow-elevated">
+        <Check className="h-6 w-6 shrink-0" aria-hidden />
+        <Bi en={state.message} ta={state.ta} className="flex-1 text-lg font-semibold" />
+        <button
+          type="button"
+          disabled={undoing}
+          onClick={async () => {
+            setUndoing(true);
+            try {
+              await state.undo();
+            } finally {
+              setUndoing(false);
+              setState(null);
+            }
+          }}
+          className="flex min-h-14 shrink-0 items-center gap-2 rounded-xl bg-background px-4 font-bold text-foreground disabled:opacity-60"
+        >
+          {undoing ? <Loader2 className="h-5 w-5 animate-spin" aria-hidden /> : <Undo2 className="h-5 w-5" aria-hidden />}
+          <Bi en="Undo" ta="திரும்பு" />
+        </button>
+      </div>
+    </div>
+  ) : null;
+
+  return { show, bar };
+}
+
+/** Limits typed text to a money or litre amount: digits, one point, two decimals, 7 characters. */
+const pressKey = (text: string, key: string, decimal: boolean) => {
+  if (key === 'back') return text.slice(0, -1);
+  if (key === '.' && (!decimal || text.includes('.'))) return text;
+  const next = text === '0' && key !== '.' ? key : text + key;
+  if (next.length > 7 || /\.\d{3}$/.test(next)) return text;
+  return next === '.' ? '0.' : next;
+};
+
+/**
+ * The on-screen number pad: shows the value large, optional quick amounts, then 3×4 keys of 64px.
+ * It never opens the phone keyboard, so nothing covers it and letters can't be typed by mistake.
+ */
+export function Keypad({
+  value,
+  onChange,
+  unit,
+  quick = [],
+  decimal = true,
+}: {
+  value: string;
+  onChange: (value: string) => void;
+  unit?: string;
+  quick?: number[];
+  decimal?: boolean;
+}) {
+  const keys = ['1', '2', '3', '4', '5', '6', '7', '8', '9', decimal ? '.' : '00', '0', 'back'];
+  return (
+    <div className="space-y-2">
+      <p className="py-1 text-center text-[2.75rem] font-bold leading-tight tabular-nums" aria-live="polite">
+        {unit === '₹' && <span className="mr-1 text-muted-foreground">₹</span>}
+        <span className={value ? '' : 'text-muted-foreground/60'}>{value || '0'}</span>
+        {unit && unit !== '₹' && <span className="ml-2 text-3xl text-muted-foreground">{unit}</span>}
+      </p>
+      {quick.length > 0 && (
+        <div className="grid grid-cols-4 gap-2">
+          {quick.map((q) => (
+            <button
+              key={q}
+              type="button"
+              onClick={() => onChange(String(q))}
+              aria-pressed={value === String(q)}
+              className={`h-14 rounded-2xl text-lg font-bold transition-colors ${
+                value === String(q) ? 'bg-primary text-primary-foreground' : 'bg-card ring-2 ring-border'
+              }`}
+            >
+              {unit === '₹' ? `₹${q}` : `${q} ${unit ?? ''}`}
+            </button>
+          ))}
+        </div>
+      )}
+      <div className="grid grid-cols-3 gap-2">
+        {keys.map((k) => (
+          <button
+            key={k}
+            type="button"
+            onClick={() => onChange(pressKey(value, k, decimal))}
+            aria-label={k === 'back' ? 'Delete last digit' : k}
+            className="flex h-16 items-center justify-center rounded-2xl bg-secondary text-[1.75rem] font-bold transition-colors active:bg-primary/20"
+          >
+            {k === 'back' ? <Delete className="h-7 w-7" aria-hidden /> : k}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/**
+ * Number entry for amounts and litres, as a sheet that slides up from the bottom with the
+ * on-screen keypad and a full-width Save. Returns the number through `onSave`; empty or invalid
+ * values are not accepted. (Kept as `NumberDialog` so existing screens need no change.)
  */
 export function NumberDialog({
   open,
@@ -183,6 +334,7 @@ export function NumberDialog({
   quick = [],
   allowZero = false,
   saveLabel = 'Save',
+  saveTa = 'சேமி',
   onSave,
   onClose,
 }: {
@@ -194,12 +346,12 @@ export function NumberDialog({
   quick?: number[];
   allowZero?: boolean;
   saveLabel?: string;
+  saveTa?: string;
   onSave: (value: number) => void | Promise<void>;
   onClose: () => void;
 }) {
   const [text, setText] = useState('');
   const [saving, setSaving] = useState(false);
-  const inputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     if (open) {
@@ -222,58 +374,37 @@ export function NumberDialog({
   };
 
   return (
-    <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
-      <DialogContent
-        // The dialog's own close (✕) is the last button: make it a 44px target.
-        className="w-[calc(100%-2rem)] max-w-sm rounded-[28px] border-0 p-6 [&>button:last-child]:right-3 [&>button:last-child]:top-3 [&>button:last-child]:flex [&>button:last-child]:h-11 [&>button:last-child]:w-11 [&>button:last-child]:items-center [&>button:last-child]:justify-center [&>button:last-child]:rounded-full [&>button:last-child>svg]:h-6 [&>button:last-child>svg]:w-6"
-        onOpenAutoFocus={(e) => {
-          e.preventDefault();
-          inputRef.current?.focus();
-        }}
-      >
-        <DialogTitle className="pr-10 text-xl font-bold">{title}</DialogTitle>
-        {description && <DialogDescription className="text-base">{description}</DialogDescription>}
-        <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            save();
-          }}
-          className="space-y-4"
+    <DialogPrimitive.Root open={open} onOpenChange={(o) => !o && onClose()}>
+      <DialogPrimitive.Portal>
+        <DialogPrimitive.Overlay className="fixed inset-0 z-[70] bg-black/50 data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0" />
+        <DialogPrimitive.Content
+          className="fixed inset-x-0 bottom-0 z-[71] mx-auto max-w-md rounded-t-[28px] bg-card px-3 pb-[calc(env(safe-area-inset-bottom)+0.75rem)] pt-2 shadow-elevated outline-none data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:slide-out-to-bottom data-[state=open]:slide-in-from-bottom"
+          onOpenAutoFocus={(e) => e.preventDefault()}
         >
-          <div className="flex items-center gap-2 rounded-2xl bg-secondary px-4 ring-2 ring-primary">
-            {unit === '₹' && <span className="text-2xl font-bold text-muted-foreground">₹</span>}
-            <input
-              ref={inputRef}
-              inputMode="decimal"
-              enterKeyHint="done"
-              value={text}
-              onChange={(e) => setText(e.target.value.replace(/[^0-9.]/g, ''))}
-              className="h-16 min-w-0 flex-1 bg-transparent text-3xl font-bold tabular-nums outline-none"
-              aria-label={title}
-            />
-            {unit && unit !== '₹' && <span className="text-xl font-semibold text-muted-foreground">{unit}</span>}
-          </div>
-          {quick.length > 0 && (
-            <div className="flex flex-wrap gap-2">
-              {quick.map((q) => (
-                <button key={q} type="button" onClick={() => setText(String(q))} className={`${chip(Number(text) === q && text !== '')} min-w-16`}>
-                  {q}
-                  {unit && unit !== '₹' ? ` ${unit}` : ''}
-                </button>
-              ))}
+          <div className="mx-auto mb-2 h-1.5 w-12 rounded-full bg-border" aria-hidden />
+          <div className="flex items-start justify-between gap-2 px-1">
+            <div className="min-w-0">
+              <DialogPrimitive.Title className="text-xl font-bold">{title}</DialogPrimitive.Title>
+              {description && <DialogPrimitive.Description className="text-base text-muted-foreground">{description}</DialogPrimitive.Description>}
             </div>
-          )}
-          <div className="flex gap-2">
-            <button type="button" onClick={onClose} className={`${pill('tonal', 'lg')} flex-1`}>
-              Cancel
-            </button>
-            <button type="submit" disabled={!valid || saving} className={`${pill('filled', 'lg')} flex-1`}>
-              {saving && <Loader2 className="h-5 w-5 animate-spin" aria-hidden />}
-              {saveLabel}
-            </button>
+            <DialogPrimitive.Close className="flex min-h-14 shrink-0 items-center gap-1.5 rounded-xl bg-secondary px-3 font-semibold">
+              <X className="h-5 w-5" aria-hidden /> Close
+            </DialogPrimitive.Close>
           </div>
-        </form>
-      </DialogContent>
-    </Dialog>
+          <div className="mt-2">
+            <Keypad value={text} onChange={setText} unit={unit} quick={quick} decimal />
+          </div>
+          <button
+            type="button"
+            onClick={save}
+            disabled={!valid || saving}
+            className="mt-2 flex h-16 w-full items-center justify-center gap-3 rounded-2xl bg-primary text-xl font-bold text-primary-foreground shadow-sm transition-opacity disabled:opacity-40"
+          >
+            {saving ? <Loader2 className="h-6 w-6 animate-spin" aria-hidden /> : <Check className="h-6 w-6" aria-hidden />}
+            <Bi en={saveLabel} ta={saveTa} className="items-start" />
+          </button>
+        </DialogPrimitive.Content>
+      </DialogPrimitive.Portal>
+    </DialogPrimitive.Root>
   );
 }
