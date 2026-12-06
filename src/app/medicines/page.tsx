@@ -12,6 +12,7 @@ import { useInventory } from '@/firebase/firestore/use-inventory';
 import { getDosesForDay, markDoseTaken, unmarkDose, doseId } from '@/firebase/apps/household';
 import { dayKey, dayLabel, timeLabel } from '@/lib/dates';
 import { partOfDay } from '@/lib/household-labels';
+import { perDay, slotsFor, type Slot } from '@/lib/medicine-doses';
 import { logger } from '@/lib/logger';
 import type { InventoryItem } from '@/types';
 
@@ -20,19 +21,7 @@ const REFILL_DAYS = 5;
 // A dose counts as "due now" from this many minutes before its time.
 const DUE_EARLY_MIN = 30;
 
-type Slot = { item: InventoryItem; slot: string; time?: string; sortKey: string };
 type DoseState = 'taken' | 'due' | 'later';
-
-/** Today's doses for one medicine: its reminder times, else "Dose 1…n" from pills per day. */
-const slotsFor = (item: InventoryItem): Slot[] => {
-  if (item.reminderTimes?.length) {
-    return item.reminderTimes.map((t) => ({ item, slot: t, time: t, sortKey: t }));
-  }
-  const n = Math.max(1, Number(item.dosage) || 1);
-  return Array.from({ length: n }, (_, i) => ({ item, slot: `dose-${i + 1}`, sortKey: `99:${i}` }));
-};
-
-const perDay = (item: InventoryItem) => Math.max(1, item.reminderTimes?.length || Number(item.dosage) || 1);
 const minutes = (hhmm: string) => {
   const [h, m] = hhmm.split(':').map(Number);
   return h * 60 + (m || 0);

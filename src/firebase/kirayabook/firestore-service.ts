@@ -1,4 +1,5 @@
 import {
+  getCountFromServer,
   collection, doc, getDocs, getDoc, addDoc, updateDoc, deleteDoc, query, where,
   orderBy, limit, startAfter, Timestamp, getAggregateFromServer, sum,
   type QueryConstraint, type QueryDocumentSnapshot,
@@ -123,6 +124,13 @@ export const getAllCustomers = async (): Promise<Customer[]> => {
   }
 
   return customersCachePromise;
+};
+
+/** How many customers there are, without downloading them (used by the Apps launcher). */
+export const countCustomers = async (): Promise<number> => {
+  if (customersCache) return customersCache.length;
+  const snapshot = await getCountFromServer(collection(firestore, CUSTOMERS_COLLECTION));
+  return snapshot.data().count;
 };
 
 export const getCustomerById = async (customerId: string): Promise<Customer | null> => {

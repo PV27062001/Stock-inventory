@@ -12,7 +12,7 @@ banners, and notifications.
 |---|---|
 | `/login` | Google sign-in. Accounts not on the allowlist are signed out again, including after a mobile redirect sign-in. |
 | `/` | Entry point only: redirects to the start app's home (Settings → Start screen), else `/apps`. Shows the brand loader meanwhile. |
-| `/apps` | Apps launcher: a 3-column grid of app tiles from the registry, a star on the app that opens first, and "Opens first: … Change" (→ `/settings#start-screen`). Header: title "Sri Amman", greeting, Settings. |
+| `/apps` | Apps launcher (redesign Dec 2026). Header unchanged ("Sri Amman", greeting, Settings). Today's date in English and Tamil. **The app that opens first** is a full-width card in its colour: ★ Opens first, icon, name + Tamil, today's status and a 56px **Open <app>** button. The other apps are a **2-column grid** of tiles (≥ 152px: coloured top edge, 48px icon, name 20px, Tamil name, and a status chip: green = done today, orange = still to do, grey = information). With no app chosen there is no card, all five are tiles, and the link reads "Choose an app to open first". "Change which app opens first ›" → `/settings#start-screen`. |
 | `/settings` | Members, language (English/Tamil), profile, start screen (`#start-screen`: Apps screen, then one row per app, the chosen one ticked), notifications, dark mode, logout. |
 | `/ledger` | Redirects to `/kirayabook`. |
 
@@ -22,6 +22,7 @@ banners, and notifications.
   Ledger. Money has tabs Month / Bills; Ledger's Rentals tab appears only when `RENTALS_ENABLED`.
 - `src/components/apps/shared.tsx`: pieces shared by Medicines, Milk and Money (`NumberDialog`: a bottom sheet with the on-screen `Keypad`; `useUndo`: the Saved bar with Undo; `StatusBadge`; `Bi` English + Tamil label; `MonthSwitcher`, `StatTile`, `LoadingNote`, `ErrorNote`, `fieldClass`).
   `src/lib/dates.ts`: local-time day/month keys (never `toISOString`, which is UTC) and ₹ format.
+- `src/components/apps/use-today-status.ts`: each tile's line for today, loaded per app so one failure never blocks the rest: Milk (today's litres / "Not entered today"), Medicines (doses left and the next time, or all taken; shares `src/lib/medicine-doses.ts` with the Medicines app), Money (spent today), Personal (items at or below their low-stock alert), Ledger (customer count via `countCustomers`, a count-only query, no photos downloaded).
 - `src/modules/module-paths.ts`: which route prefixes belong to which app (`moduleIdForPath`), and
   `moduleScript()`, the same rule as head-script source. No React, so the layout can use it.
 - `src/app/layout.tsx`: root layout. A head script (built from `moduleScript()`) sets
