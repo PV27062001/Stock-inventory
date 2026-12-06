@@ -6,6 +6,7 @@ import { ChevronRight, Plus, Receipt, Trash2 } from 'lucide-react';
 import { ModuleHeader } from '@/components/ui/module-header';
 import { withAuth } from '@/components/Auth/with-auth';
 import { Bi, ErrorNote, IconBadge, ListGroup, LoadingNote, MonthSwitcher, useUndo } from '@/components/apps/shared';
+import { DaySheet, MoneyCalendar } from '@/components/apps/money-calendar';
 import { useAuthUser } from '@/firebase/auth/use-auth-user';
 import {
   addMoneyEntry,
@@ -13,6 +14,7 @@ import {
   getBillPayments,
   getBills,
   getMoneyMonth,
+  updateMoneyEntry,
   type Bill,
   type BillPayment,
   type MoneyEntry,
@@ -31,6 +33,7 @@ function MoneyPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const { show, bar } = useUndo({ aboveNav: true });
+  const [openDay, setOpenDay] = useState<string | null>(null);
   const today = dayKey();
   const isNow = month === monthKey();
 
@@ -111,6 +114,23 @@ function MoneyPage() {
     }
   };
 
+  const changeAmount = async (entry: MoneyEntry, amount: number) => {
+    if (!user || amount === entry.amount) return;
+    setError('');
+    try {
+      await updateMoneyEntry(user.uid, entry.id, { amount });
+      setEntries((prev) => prev.map((e) => (e.id === entry.id ? { ...e, amount } : e)));
+      const l = moneyLabel(entry.type, entry.category);
+      show(`${l.en} changed to ${rupees(amount)}`, async () => {
+        await updateMoneyEntry(user.uid, entry.id, { amount: entry.amount });
+        setEntries((prev) => prev.map((e) => (e.id === entry.id ? { ...e, amount: entry.amount } : e)));
+      }, 'மாற்றப்பட்டது');
+    } catch (err) {
+      logger.error('Changing money entry failed', err);
+      setError('Not changed. Check the internet connection and try again.');
+    }
+  };
+
   const monthName = monthLabel(month).split(' ')[0];
 
   return (
@@ -157,6 +177,14 @@ function MoneyPage() {
               <Plus className="h-5 w-5" aria-hidden />
               <Bi en="Add income" ta="வரவு சேர்" className="items-start" />
             </Link>
+
+            <section aria-labelledby="calendar">
+              <h2 id="calendar" className="mb-2 px-1 font-semibold">
+                {monthName} calendar <span className="text-base font-medium text-muted-foreground">நாட்காட்டி</span>
+              </h2>
+              <MoneyCalendar month={month} entries={entries} today={today} onPick={setOpenDay} />
+              <p className="mt-2 px-1 text-base text-muted-foreground">Tap a day to see, change, delete or add its entries.</p>
+            </section>
 
             <ListGroup>
               <li>
@@ -223,6 +251,7 @@ function MoneyPage() {
           </>
         )}
       </main>
+      <DaySheet date={openDay} entries={entries} onClose={() => setOpenDay(null)} onChangeAmount={changeAmount} onDelete={remove} />
       {bar}
     </div>
   );

@@ -35,6 +35,9 @@ function AddMoneyContent() {
   const [amount, setAmount] = useState('');
   // Adding from a past month (via the month switcher) starts on that month's last day.
   const [date, setDate] = useState(() => {
+    // From a day in the Money calendar: that day.
+    const d = params?.get('date');
+    if (d && /^\d{4}-\d{2}-\d{2}$/.test(d) && d <= dayKey()) return d;
     const m = params?.get('month');
     if (m && /^\d{4}-\d{2}$/.test(m) && m < monthKey()) {
       const [y, mo] = m.split('-').map(Number);

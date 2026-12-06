@@ -1,24 +1,22 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Check, Share2 } from 'lucide-react';
 import { PageHeader } from '@/components/ui/page-header';
 import { withAuth } from '@/components/Auth/with-auth';
-import { Bi, ErrorNote, LoadingNote, MonthSwitcher, NumberDialog, StatusBadge, useUndo } from '@/components/apps/shared';
+import { ErrorNote, LoadingNote, MonthSwitcher, NumberDialog, useUndo } from '@/components/apps/shared';
+import { MilkBill } from '@/components/apps/milk-bill';
 import { useAuthUser } from '@/firebase/auth/use-auth-user';
 import {
   clearMilkDay,
-  clearMilkPaid,
   getMilkMonth,
   getMilkPayment,
   getMilkSettings,
   setMilkDay,
-  setMilkPaid,
   type MilkEntry,
   type MilkPayment,
   type MilkSettings,
 } from '@/firebase/apps/household';
-import { dayKey, dayLabel, daysInMonth, monthKey, monthLabel, monthStart, rupees } from '@/lib/dates';
+import { dayKey, dayLabel, daysInMonth, monthKey, monthStart } from '@/lib/dates';
 import { litreText, litres } from '@/lib/milk';
 import { logger } from '@/lib/logger';
 
@@ -59,9 +57,6 @@ function MilkMonthPage() {
   }, [load]);
 
   const byDay = useMemo(() => new Map(entries.map((e) => [e.date, e])), [entries]);
-  const totalLitres = entries.reduce((s, e) => s + e.litres, 0);
-  const totalAmount = Math.round(entries.reduce((s, e) => s + e.litres * e.rate, 0) * 100) / 100;
-  const days = entries.filter((e) => e.litres > 0).length;
 
   const putLocal = (date: string, value?: MilkEntry) => setEntries((prev) => [...prev.filter((e) => e.date !== date), ...(value ? [value] : [])]);
 
@@ -85,42 +80,6 @@ function MilkMonthPage() {
     }
   };
 
-  const markPaid = async () => {
-    if (!user) return;
-    setError('');
-    try {
-      if (payment) {
-        const was = payment;
-        await clearMilkPaid(user.uid, month);
-        setPayment(null);
-        show('Marked not paid', async () => {
-          await setMilkPaid(user.uid, month, was.amount);
-          setPayment(was);
-        });
-      } else {
-        await setMilkPaid(user.uid, month, totalAmount);
-        setPayment({ id: month, amount: totalAmount });
-        show(`${rupees(totalAmount)} paid`, async () => {
-          await clearMilkPaid(user.uid, month);
-          setPayment(null);
-        }, 'செலுத்தியது');
-      }
-    } catch (err) {
-      logger.error('Saving milk payment failed', err);
-      setError('Payment was not saved. Check the internet connection and try again.');
-    }
-  };
-
-  const shareBill = () => {
-    if (!settings) return;
-    const text = [`Milk bill · ${monthLabel(month)}`, settings.supplier, `${days} days · ${litres(totalLitres)}`, `Total: ${rupees(totalAmount)}`, payment ? 'Paid ✓' : '']
-      .filter(Boolean)
-      .join('\n');
-    const phone = settings.phone?.replace(/\D/g, '');
-    const to = phone ? (phone.length === 10 ? `91${phone}` : phone) : '';
-    window.open(`https://wa.me/${to}?text=${encodeURIComponent(text)}`, '_blank');
-  };
-
   const first = monthStart(month);
   const cells: (string | null)[] = [
     ...Array<null>(first.getDay()).fill(null),
@@ -139,34 +98,19 @@ function MilkMonthPage() {
           <LoadingNote />
         ) : (
           <>
-            <section className="rounded-3xl bg-card p-4 shadow-soft ring-1 ring-border/60">
-              <div className="flex items-start justify-between gap-3">
-                <div>
-                  <p className="text-base text-muted-foreground">
-                    {days} days · {litres(totalLitres)}
-                  </p>
-                  <p className={`text-[2.75rem] font-bold leading-tight tabular-nums ${payment ? 'text-ok' : ''}`}>{rupees(totalAmount)}</p>
-                </div>
-                {payment ? <StatusBadge tone="ok" en="Paid" ta="செலுத்தியது" /> : totalAmount > 0 && <StatusBadge tone="warn" en="To pay" ta="செலுத்த" />}
-              </div>
-              <div className="mt-3 grid grid-cols-2 gap-3">
-                <button type="button" onClick={shareBill} className="flex min-h-14 items-center justify-center gap-2 rounded-2xl bg-secondary px-3 font-semibold">
-                  <Share2 className="h-5 w-5 shrink-0" aria-hidden />
-                  <Bi en="Share bill" ta="அனுப்பு" />
-                </button>
-                <button
-                  type="button"
-                  onClick={markPaid}
-                  disabled={totalAmount === 0 && !payment}
-                  className={`flex min-h-14 items-center justify-center gap-2 rounded-2xl px-3 font-bold disabled:opacity-40 ${
-                    payment ? 'bg-ok/15 text-ok' : 'bg-primary text-primary-foreground shadow-sm'
-                  }`}
-                >
-                  <Check className="h-5 w-5 shrink-0" aria-hidden />
-                  {payment ? <Bi en="Not paid?" ta="மாற்று" /> : <Bi en="Mark paid" ta="செலுத்தியது" />}
-                </button>
-              </div>
-            </section>
+            {user && settings && (
+              <MilkBill
+                uid={user.uid}
+                month={month}
+                entries={entries}
+                settings={settings}
+                payment={payment}
+                onEntries={setEntries}
+                onPayment={setPayment}
+                onError={setError}
+                show={show}
+              />
+            )}
 
             <section className="rounded-3xl bg-card p-2 shadow-soft ring-1 ring-border/60" aria-label="Calendar">
               <div className="grid grid-cols-7 text-center text-sm font-semibold text-muted-foreground">

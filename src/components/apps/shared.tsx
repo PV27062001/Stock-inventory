@@ -221,7 +221,7 @@ export function useUndo({ aboveNav = false }: { aboveNav?: boolean } = {}) {
     <div
       role="status"
       aria-live="polite"
-      className={`fixed inset-x-0 z-[65] mx-auto max-w-md px-3 ${
+      className={`fixed inset-x-0 z-[75] mx-auto max-w-md px-3 ${
         aboveNav ? 'bottom-[calc(env(safe-area-inset-bottom)+5.5rem)]' : 'bottom-[calc(env(safe-area-inset-bottom)+1rem)]'
       }`}
     >
@@ -321,6 +321,48 @@ export function Keypad({
 }
 
 /**
+ * A sheet that slides up from the bottom: grab handle, title, a 56px Close, then the content.
+ * Used for the number pad and for a day's entries.
+ */
+export function BottomSheet({
+  open,
+  title,
+  description,
+  onClose,
+  children,
+}: {
+  open: boolean;
+  title: string;
+  description?: string;
+  onClose: () => void;
+  children: React.ReactNode;
+}) {
+  return (
+    <DialogPrimitive.Root open={open} onOpenChange={(o) => !o && onClose()}>
+      <DialogPrimitive.Portal>
+        <DialogPrimitive.Overlay className="fixed inset-0 z-[70] bg-black/50 data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0" />
+        <DialogPrimitive.Content
+          className="fixed inset-x-0 bottom-0 z-[71] mx-auto max-h-[92vh] max-w-md overflow-y-auto rounded-t-[28px] bg-card px-3 pb-[calc(env(safe-area-inset-bottom)+0.75rem)] pt-2 shadow-elevated outline-none data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:slide-out-to-bottom data-[state=open]:slide-in-from-bottom"
+          onOpenAutoFocus={(e) => e.preventDefault()}
+        >
+          <div className="mx-auto mb-2 h-1.5 w-12 rounded-full bg-border" aria-hidden />
+          <div className="flex items-start justify-between gap-2 px-1">
+            <div className="min-w-0">
+              <DialogPrimitive.Title className="text-xl font-bold">{title}</DialogPrimitive.Title>
+              {description && <DialogPrimitive.Description className="text-base text-muted-foreground">{description}</DialogPrimitive.Description>}
+            </div>
+            <DialogPrimitive.Close className="flex min-h-14 shrink-0 items-center gap-1.5 rounded-xl bg-secondary px-3 font-semibold">
+              <X className="h-5 w-5" aria-hidden /> Close
+            </DialogPrimitive.Close>
+          </div>
+          <div className="mt-2">{children}</div>
+        </DialogPrimitive.Content>
+      </DialogPrimitive.Portal>
+    </DialogPrimitive.Root>
+  );
+}
+
+/**
  * Number entry for amounts and litres, as a sheet that slides up from the bottom with the
  * on-screen keypad and a full-width Save. Returns the number through `onSave`; empty or invalid
  * values are not accepted. (Kept as `NumberDialog` so existing screens need no change.)
@@ -374,37 +416,17 @@ export function NumberDialog({
   };
 
   return (
-    <DialogPrimitive.Root open={open} onOpenChange={(o) => !o && onClose()}>
-      <DialogPrimitive.Portal>
-        <DialogPrimitive.Overlay className="fixed inset-0 z-[70] bg-black/50 data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0" />
-        <DialogPrimitive.Content
-          className="fixed inset-x-0 bottom-0 z-[71] mx-auto max-w-md rounded-t-[28px] bg-card px-3 pb-[calc(env(safe-area-inset-bottom)+0.75rem)] pt-2 shadow-elevated outline-none data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:slide-out-to-bottom data-[state=open]:slide-in-from-bottom"
-          onOpenAutoFocus={(e) => e.preventDefault()}
-        >
-          <div className="mx-auto mb-2 h-1.5 w-12 rounded-full bg-border" aria-hidden />
-          <div className="flex items-start justify-between gap-2 px-1">
-            <div className="min-w-0">
-              <DialogPrimitive.Title className="text-xl font-bold">{title}</DialogPrimitive.Title>
-              {description && <DialogPrimitive.Description className="text-base text-muted-foreground">{description}</DialogPrimitive.Description>}
-            </div>
-            <DialogPrimitive.Close className="flex min-h-14 shrink-0 items-center gap-1.5 rounded-xl bg-secondary px-3 font-semibold">
-              <X className="h-5 w-5" aria-hidden /> Close
-            </DialogPrimitive.Close>
-          </div>
-          <div className="mt-2">
-            <Keypad value={text} onChange={setText} unit={unit} quick={quick} decimal />
-          </div>
-          <button
-            type="button"
-            onClick={save}
-            disabled={!valid || saving}
-            className="mt-2 flex h-16 w-full items-center justify-center gap-3 rounded-2xl bg-primary text-xl font-bold text-primary-foreground shadow-sm transition-opacity disabled:opacity-40"
-          >
-            {saving ? <Loader2 className="h-6 w-6 animate-spin" aria-hidden /> : <Check className="h-6 w-6" aria-hidden />}
-            <Bi en={saveLabel} ta={saveTa} className="items-start" />
-          </button>
-        </DialogPrimitive.Content>
-      </DialogPrimitive.Portal>
-    </DialogPrimitive.Root>
+    <BottomSheet open={open} title={title} description={description} onClose={onClose}>
+      <Keypad value={text} onChange={setText} unit={unit} quick={quick} decimal />
+      <button
+        type="button"
+        onClick={save}
+        disabled={!valid || saving}
+        className="mt-2 flex h-16 w-full items-center justify-center gap-3 rounded-2xl bg-primary text-xl font-bold text-primary-foreground shadow-sm transition-opacity disabled:opacity-40"
+      >
+        {saving ? <Loader2 className="h-6 w-6 animate-spin" aria-hidden /> : <Check className="h-6 w-6" aria-hidden />}
+        <Bi en={saveLabel} ta={saveTa} className="items-start" />
+      </button>
+    </BottomSheet>
   );
 }

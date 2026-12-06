@@ -156,3 +156,7 @@ export const addMoneyEntry = async (uid: string, entry: Omit<MoneyEntry, 'id' | 
 };
 
 export const deleteMoneyEntry = (uid: string, id: string) => deleteDoc(ref(uid, 'moneyEntries', id));
+
+/** Changes an entry's amount, category or note (not its date or month). */
+export const updateMoneyEntry = (uid: string, id: string, changes: Partial<Pick<MoneyEntry, 'amount' | 'category' | 'note'>>) =>
+  setDoc(ref(uid, 'moneyEntries', id), { ...changes, updatedAt: serverTimestamp() }, { merge: true });

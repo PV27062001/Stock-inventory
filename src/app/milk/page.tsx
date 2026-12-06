@@ -6,6 +6,7 @@ import { Ban, CalendarDays, ChevronRight, Loader2, Milk, Pencil, Settings2 } fro
 import { ModuleHeader } from '@/components/ui/module-header';
 import { withAuth } from '@/components/Auth/with-auth';
 import { Bi, EmptyState, ErrorNote, IconBadge, ListGroup, LoadingNote, NumberDialog, StatusBadge, useUndo } from '@/components/apps/shared';
+import { MilkBill } from '@/components/apps/milk-bill';
 import { useAuthUser } from '@/firebase/auth/use-auth-user';
 import {
   clearMilkDay,
@@ -71,8 +72,6 @@ function MilkPage() {
   }, [load]);
 
   const monthEntries = [...entries.values()].filter((e) => e.month === month);
-  const totalLitres = monthEntries.reduce((s, e) => s + e.litres, 0);
-  const totalAmount = Math.round(monthEntries.reduce((s, e) => s + e.litres * e.rate, 0) * 100) / 100;
   const entry = entries.get(selected);
   const isToday = selected === today;
 
@@ -137,6 +136,27 @@ function MilkPage() {
       ) : (
         <main className="mx-auto max-w-md space-y-5 p-4 pb-28 text-lg">
           {error && <ErrorNote message={error} onRetry={load} />}
+
+          {user && (
+            <MilkBill
+              uid={user.uid}
+              month={month}
+              entries={monthEntries}
+              settings={settings}
+              payment={payment}
+              onEntries={(list) =>
+                setEntries((prev) => {
+                  const next = new Map(prev);
+                  list.forEach((e) => next.set(e.date, e));
+                  return next;
+                })
+              }
+              onPayment={setPayment}
+              onError={setError}
+              show={show}
+              calendarLink
+            />
+          )}
 
           <section aria-label="Selected day">
             <p className="px-1 text-base font-medium text-muted-foreground">
@@ -214,16 +234,6 @@ function MilkPage() {
             </div>
           </section>
 
-          <Link href="/milk/month" className="grid grid-cols-2 gap-3" aria-label={`${monthLabel(month)}: ${litres(totalLitres)}, ${payment ? 'paid' : 'to pay'} ${rupees(totalAmount)}. Open the full month`}>
-            <div className="rounded-3xl bg-card p-4 shadow-soft ring-1 ring-border/60">
-              <p className="text-base text-muted-foreground">{monthLabel(month).split(' ')[0]}</p>
-              <p className="text-[2rem] font-bold leading-tight tabular-nums">{litres(totalLitres)}</p>
-            </div>
-            <div className="rounded-3xl bg-card p-4 shadow-soft ring-1 ring-border/60">
-              <p className="text-base text-muted-foreground">{payment ? 'Paid · செலுத்தியது' : 'To pay · செலுத்த'}</p>
-              <p className={`text-[2rem] font-bold leading-tight tabular-nums ${payment ? 'text-ok' : ''}`}>{rupees(totalAmount)}</p>
-            </div>
-          </Link>
 
           <section aria-labelledby="this-week">
             <h2 id="this-week" className="px-1 font-semibold">
@@ -254,13 +264,6 @@ function MilkPage() {
           </section>
 
           <ListGroup>
-            <li>
-              <Link href="/milk/month" className="flex min-h-16 items-center gap-3 px-4 py-3 active:bg-secondary">
-                <IconBadge icon={CalendarDays} />
-                <Bi en="Full month & bill" ta="மாத கணக்கு" className="flex-1 font-semibold" />
-                <ChevronRight className="h-5 w-5 shrink-0 text-muted-foreground" aria-hidden />
-              </Link>
-            </li>
             <li>
               <Link href="/milk/settings" className="flex min-h-16 items-center gap-3 px-4 py-3 active:bg-secondary">
                 <IconBadge icon={Settings2} />

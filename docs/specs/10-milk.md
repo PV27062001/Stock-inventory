@@ -8,8 +8,8 @@ Record the daily milk with one tap and know the month's bill.
 ## Screens
 | Route | What it does |
 |---|---|
-| `/milk` | App home (`ModuleHeader`: Apps, Settings). Opens on **today**: a card with the day's litres (44px), amount and supplier, and a Saved / Due badge. **How much today?**: four 80px buttons ½ 1 1½ 2 L (one tap saves and shows Undo; the usual amount is marked), **Other** (keypad sheet) and **No milk**. Month tiles (litres, To pay / Paid) link to the full month. **This week**: the six days before today; tapping one selects it for the big buttons ("Back to today" returns). Links: Full month & bill, the supplier (settings). |
-| `/milk/month` | Full month (`PageHeader`, Back to `/milk`): month switcher, the bill (days, litres, amount, Paid / To pay badge), **Share bill** (WhatsApp) and **Mark paid** / Not paid?, and the calendar; tapping a day opens the keypad sheet with ½–2 L presets (0 = no milk). |
+| `/milk` | App home (`ModuleHeader`: Apps, Settings). **First, the month's bill** (`MilkBill`, so it is easy to read): total in 44px, litres and days, a Paid / To pay badge, the **price per litre in a box**, the sum ("8.5 L × ₹56 = ₹476"), Share bill, Mark paid / Not paid?, and "Full month calendar ›". Then **today**: a card with the day's litres and a Saved / Due badge; four 80px buttons ½ 1 1½ 2 L (one tap saves with Undo; the usual amount is marked), **Other** (keypad sheet) and **No milk**. **This week**: the six days before today; tapping one selects it for the big buttons. Supplier row → settings. |
+| `/milk/month` | Full month (`PageHeader`, Back to `/milk`): month switcher, the same bill card first, then the calendar; tapping a day opens the keypad sheet with ½–2 L presets (0 = no milk), saved with Undo. |
 | `/milk/settings` | Price per litre, usual litres (chips ¼–2 or typed), milkman's name and mobile. Back to `/milk`. |
 
 ## Design (Dec 2026 redesign for older users)
@@ -21,6 +21,9 @@ Record the daily milk with one tap and know the month's bill.
 ## Rules
 - Each day keeps the price it was first saved with, so changing the price never rewrites old
   months. The bill = Σ litres × that day's rate.
+- The bill's price box starts on the month's price (the latest day's, else the settings price). Typing
+  another price recalculates the total at once (litres × price); Mark paid and Share use it. "Save ₹x for
+  all of <month>" rewrites every day of that month only, with Undo. Hidden once the month is paid.
 - Calendar days are at least 44px wide at 360px (no gaps, 8px card padding).
 - Litres show as fractions (`litreText` in `src/lib/milk.ts`: 1.5 → "1½").
 - The week list can reach into last month, so the home screen loads both months when needed.
