@@ -32,8 +32,8 @@ Know what came in, what went out and which bills are still to pay this month.
   `date`, `month`.
 
 ## Verify
-- Harness checks (19 Nov 2026, results pending, update when the run finishes): add an EB bill → Pay → ₹1,200 paid; add ₹350 Vegetables → Spent shows
-  ₹1,550; delete removes it; empty and filled states at 360/393 px, light/dark, tap targets ≥ 44px.
+- Redesign (6 Dec 2026, production build, headless Chrome, sample data): home shows Spent today, the month, the balance line and an 80px Add spending; Add: Next disabled until an amount, keypad ₹250, step 2 tiles with Tamil, tapping Groceries saves and Money shows "₹250 Groceries saved" with Undo; Undo removes it; delete + Undo restores; Bills: Pay opens the keypad with ₹299, paying lowers "left" (₹1,454 → ₹1,155) with Undo, Undo restores. All passed.
+- Layout sweep: only 14 of 60 screen checks ran before the PC ran out of memory (360px, light). Two faults found and fixed in 03476d2 (Milk "usual" label was 12px; Bills' Pay button overflowed the card at 360px). **Still to run:** the full sweep (360/393, light/dark, every screen and sheet) and a real phone.
 
 ## Open
 - A bill added mid-month also shows as unpaid in earlier months.

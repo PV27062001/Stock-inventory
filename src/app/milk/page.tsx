@@ -182,7 +182,7 @@ function MilkPage() {
                   >
                     {savingValue === l ? <Loader2 className="h-7 w-7 animate-spin" aria-hidden /> : litres(l)}
                     {settings.defaultLitres === l && !active && (
-                      <span className="absolute right-2 top-1.5 text-xs font-semibold text-muted-foreground">usual</span>
+                      <span className="absolute right-2 top-1 text-sm font-semibold text-muted-foreground">usual</span>
                     )}
                   </button>
                 );

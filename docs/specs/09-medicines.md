@@ -32,9 +32,8 @@ Help the parents take the right medicine at the right time and never run out.
   Read with `date == today`. Service: `src/firebase/apps/household.ts`.
 
 ## Verify
-- Harness checks (19 Nov 2026, results pending, update when the run finishes): Take lowers the pill count by one and shows "1 of 4"; undo restores it;
-  a 3-pill medicine shows "3 days · refill"; empty and filled states at 360/393 px, light/dark,
-  every tap target ≥ 44px.
+- Redesign (6 Dec 2026, production build, headless Chrome, sample data): count and progress shown, due doses get a ≥ 60px Take; Take marks Taken and counts one pill off (14 → 13) with Undo; Undo puts back exactly one (13 → 14). All passed.
+- Layout sweep: only 14 of 60 screen checks ran before the PC ran out of memory (360px, light). Two faults found and fixed in 03476d2 (Milk "usual" label was 12px; Bills' Pay button overflowed the card at 360px). **Still to run:** the full sweep (360/393, light/dark, every screen and sheet) and a real phone.
 
 ## Open
 - Not yet on a real phone. Reminders are still the existing once-a-day web notification; real

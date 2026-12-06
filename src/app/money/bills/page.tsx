@@ -145,7 +145,7 @@ function BillsPage() {
                     </span>
                     <span className="shrink-0 text-[1.625rem] font-bold tabular-nums">{rupees(paid ? paid.amount : b.amount)}</span>
                   </Link>
-                  <div className="mt-3 flex items-center justify-between gap-2">
+                  <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
                     {paid ? (
                       <StatusBadge tone="ok" en="Paid" ta="செலுத்தியது" />
                     ) : late ? (
@@ -161,7 +161,7 @@ function BillsPage() {
                       <button
                         type="button"
                         onClick={() => setPaying(b)}
-                        className="flex min-h-14 items-center gap-2 rounded-2xl bg-primary px-5 font-bold text-primary-foreground shadow-sm active:scale-[0.98]"
+                        className="ml-auto flex min-h-14 items-center gap-2 rounded-2xl bg-primary px-5 font-bold text-primary-foreground shadow-sm active:scale-[0.98]"
                       >
                         <IndianRupee className="h-5 w-5" aria-hidden />
                         <Bi en="Pay" ta="செலுத்து" className="items-start" />
