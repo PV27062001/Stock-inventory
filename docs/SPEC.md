@@ -101,9 +101,11 @@ Android phone ── Capacitor shell (APK) ──loads──▶ live site on Ver
 - Status text uses `ok` (done, paid) and `warn` (due, running out); both pass 4.5:1 in light and
   dark. `brand-amber` is too light for text on white.
 - Each app has a colour token `--module-<id>`; `--app-bar` is the current app's colour (blue
-  Personal, rose Medicines, teal Milk, purple Money, green Ledger, from `data-module`; blue on the
-  launcher and Settings). Every app colour must be dark enough for white status-bar icons. It stays dark
-  enough for white status-bar icons in both themes.
+  Personal, rose Medicines, teal Milk, purple Money, green Ledger, from `data-module`; ink on the
+  Apps launcher (`data-module="home"`, `--module-home`); blue on Settings). Every app colour must be
+  dark enough for white status-bar icons, in both themes.
+- Icons on cards use `--icon-<id>`: the app colour in light, a lighter one in dark, so they stay
+  readable on dark cards.
 - Dark mode must work on every screen. Check new work in light and dark.
 
 ### Navigation (three levels, the same in every app)

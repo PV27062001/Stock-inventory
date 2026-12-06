@@ -36,12 +36,23 @@
     --module-medicines: 345 70% 42%; /* rose */
     --module-milk: 192 85% 30%;     /* teal */
     --module-money: 262 52% 47%;    /* purple */
+    /* The Apps launcher's ink: its top bar and opens-first card. */
+    --module-home: 222 30% 15%;
+    /* App colours for icons on cards: the app colour in light, a lighter one in dark (see .dark). */
+    --icon-personal: var(--module-personal);
+    --icon-ledger: var(--module-ledger);
+    --icon-medicines: var(--module-medicines);
+    --icon-milk: var(--module-milk);
+    --icon-money: var(--module-money);
     /* Status text and tints (Taken, Paid, Due). Both pass 4.5:1 on cards in their theme. */
     --ok: 137 65% 30%;
     --warn: 32 95% 38%;
     /* Top app bar + status bar. Must stay dark enough for white status icons, in both themes.
-       Blue (Personal) is also the bar of the Apps launcher and Settings. */
+       Blue (Personal) is also the bar of Settings; the Apps launcher is ink (data-module='home'). */
     --app-bar: var(--module-personal);
+  }
+  :root[data-module='home'] {
+    --app-bar: var(--module-home);
   }
   :root[data-module='ledger'] {
     --app-bar: var(--module-ledger);
@@ -64,6 +75,12 @@
   :root.dark[data-module='milk'] { --primary: 190 72% 48%; --ring: 190 72% 48%; }
   :root.dark[data-module='money'] { --primary: 262 72% 72%; --ring: 262 72% 72%; }
   .dark {
+    --module-home: 224 26% 13%;
+    --icon-personal: 214 90% 66%;
+    --icon-ledger: 137 52% 55%;
+    --icon-medicines: 345 75% 68%;
+    --icon-milk: 190 72% 55%;
+    --icon-money: 262 72% 76%;
     --ok: 137 55% 48%;
     --warn: 38 92% 55%;
     --background: 222 18% 11%;

@@ -3,7 +3,7 @@
 import { useEffect, useLayoutEffect } from 'react';
 import { usePathname } from 'next/navigation';
 import { isNativeApp, setNativePageReady, setNativeSystemBars } from '@/lib/native';
-import { moduleIdForPath } from '@/modules/module-paths';
+import { dataModuleForPath } from '@/modules/module-paths';
 
 /**
  * Sets the module colour (`data-module` from the app registry; blue when outside any app) and hands it to the system bars.
@@ -37,7 +37,7 @@ export function SystemBarsSync() {
 
   // Before paint, so a new screen never shows a frame of the other module's colour.
   useLayoutEffect(() => {
-    const id = moduleIdForPath(pathname);
+    const id = dataModuleForPath(pathname);
     if (id) document.documentElement.dataset.module = id;
     else delete document.documentElement.dataset.module;
   }, [pathname]);
