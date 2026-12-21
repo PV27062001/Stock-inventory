@@ -58,7 +58,8 @@ Android phone ── Capacitor shell (APK) ──loads──▶ live site on Ver
                                                             ├─▶ Firestore (all app data, photos inside documents)
                                                             ├─▶ /api/product-lookup ─▶ Scanbot, Open Food Facts, UPCitemdb
                                                             ├─▶ /api/metal-rates   ─▶ GoodReturns, gold-api.com, er-api
-                                                            └─▶ /api/shutdown-news ─▶ Google News RSS
+                                                            ├─▶ /api/shutdown-news ─▶ Google News RSS
+                                                            └─▶ /api/power-cuts    ─▶ TNPDCL planned-outage page (code read in the browser)
 ```
 
 - The APK always loads `https://amman-samiyana-kadai.vercel.app`, so **web changes reach phones on
@@ -247,6 +248,8 @@ Follow the `prove-the-fix` skill for any UI, layout or mobile bug.
   stays at 2 until it is. The APK
   1.5 scanner was confirmed working on the owner's phone on 12 Nov 2026.
 - The `barcodes` block in `firestore.rules` must be published by hand.
+- Official power cuts (`/api/power-cuts`, 04): proven on the dev server only. Check after the next
+  production deploy that Vercel (Mumbai region) can reach the TNPDCL site, and on the phone.
 - Dark mode on Ledger: Ledger home was measured dark with a realistic sign-in. An earlier "Ledger
   stays light" result came from a test that faked the user too early. The other Ledger screens
   still need measuring.
