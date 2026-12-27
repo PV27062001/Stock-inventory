@@ -37,3 +37,21 @@ Know what came in, what went out and which bills are still to pay this month.
 ## Open
 - A bill added mid-month also shows as unpaid in earlier months.
 - Not yet on a real phone.
+
+## Fast (27 Dec 2026)
+- Owner: pressing things felt like "lazy loading". Every Money screen re-read everything on each open
+  and month switch, showing a loading screen, and delete / change / pay waited for the internet.
+- `src/lib/money-store.ts` keeps each month's entries, the bills and that month's payments in memory
+  and on the phone (`money-cache-v1`, last 8 months). `useMoneyMonth` shows the kept month at once and
+  refreshes quietly; the month before is fetched in advance; a loading screen appears only the very
+  first time a month is opened on the phone.
+- Changes are applied to the store first (instant) and then saved: add (`addMoneyEntryNow` makes the id
+  on the phone, so Add returns at once), delete, change amount, pay / not paid, and every Undo. A change
+  whose save is still running is re-applied on top of any refresh (`changeMonth(…, saving)` with
+  apply-twice-safe helpers `withEntry`, `withoutEntry`, `withAmount`, `withPayment`); a failed save
+  puts the screen back and says so.
+- Money prefetches `/money/add`, `/money/bills` and `/money/bill`. Screens fade in faster app-wide
+  (0.18 s fade, 0.28 s lift).
+- Measured in the harness with every save slowed to 0.8 s: Money → Bills 28 ms and back 50 ms with no
+  loading screen; delete 8 ms; add and return 24 ms; pay tick 1 ms (first open with nothing kept ~0.5 s).
+

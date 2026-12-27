@@ -157,6 +157,16 @@ export const addMoneyEntry = async (uid: string, entry: Omit<MoneyEntry, 'id' | 
   return target.id;
 };
 
+/**
+ * Same as addMoneyEntry, but returns the new id at once (it is made on the phone) together with the
+ * save, so the screen can move on without waiting for the internet (spec 11 "Fast").
+ */
+export const addMoneyEntryNow = (uid: string, entry: Omit<MoneyEntry, 'id' | 'month'>) => {
+  const target = doc(col(uid, 'moneyEntries'));
+  const saved = setDoc(target, { ...entry, month: entry.date.slice(0, 7), createdAt: serverTimestamp() });
+  return { id: target.id, saved };
+};
+
 export const deleteMoneyEntry = (uid: string, id: string) => deleteDoc(ref(uid, 'moneyEntries', id));
 
 /** Changes an entry's amount, category or note (not its date or month). */

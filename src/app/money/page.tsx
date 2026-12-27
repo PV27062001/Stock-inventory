@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { ChevronRight, Plus, Receipt, Trash2 } from 'lucide-react';
 import { ModuleHeader } from '@/components/ui/module-header';
 import { withAuth } from '@/components/Auth/with-auth';
@@ -9,17 +10,8 @@ import { ErrorNote, IconBadge, ListGroup, LoadingNote, MonthSwitcher, Section, c
 import { useUndo } from '@/components/apps/feedback';
 import { DaySheet, MoneyCalendar } from '@/components/apps/money-calendar';
 import { useAuthUser } from '@/firebase/auth/use-auth-user';
-import {
-  addMoneyEntry,
-  deleteMoneyEntry,
-  getBillPayments,
-  getBills,
-  getMoneyMonth,
-  updateMoneyEntry,
-  type Bill,
-  type BillPayment,
-  type MoneyEntry,
-} from '@/firebase/apps/household';
+import { addMoneyEntryNow, deleteMoneyEntry, updateMoneyEntry, type MoneyEntry } from '@/firebase/apps/household';
+import { changeMonth, useMoneyMonth, withAmount, withEntry, withoutEntry } from '@/lib/money-store';
 import { dayKey, dayLabel, monthKey, monthLabel, rupees } from '@/lib/dates';
 import { moneyLabel } from '@/lib/household-labels';
 import { MONEY_ADDED_KEY, type MoneyAdded } from '@/lib/money';
@@ -28,36 +20,24 @@ import { logger } from '@/lib/logger';
 function MoneyPage() {
   const { user } = useAuthUser();
   const [month, setMonth] = useState(monthKey);
-  const [entries, setEntries] = useState<MoneyEntry[]>([]);
-  const [bills, setBills] = useState<Bill[]>([]);
-  const [payments, setPayments] = useState<BillPayment[]>([]);
-  const [loading, setLoading] = useState(true);
+  // Kept between screens and app starts: shown at once, refreshed quietly (src/lib/money-store.ts).
+  const { entries, bills, payments, loading, error: loadError, refresh: load } = useMoneyMonth(user?.uid, month);
   const [error, setError] = useState('');
+  const setEntries = (fn: (prev: MoneyEntry[]) => MoneyEntry[]) => {
+    if (user) changeMonth(user.uid, month, (d) => ({ ...d, entries: fn(d.entries) }));
+  };
   const { show, bar } = useUndo();
   const [openDay, setOpenDay] = useState<string | null>(null);
   const today = dayKey();
   const isNow = month === monthKey();
 
-  const load = useCallback(async () => {
-    if (!user) return;
-    setLoading(true);
-    setError('');
-    try {
-      const [e, b, p] = await Promise.all([getMoneyMonth(user.uid, month), getBills(user.uid), getBillPayments(user.uid, month)]);
-      setEntries(e);
-      setBills(b);
-      setPayments(p);
-    } catch (err) {
-      logger.error('Loading money failed', err);
-      setError('This month could not be loaded. Check the internet connection.');
-    } finally {
-      setLoading(false);
-    }
-  }, [user, month]);
-
+  // The next screens are ready before they are tapped.
+  const router = useRouter();
   useEffect(() => {
-    load();
-  }, [load]);
+    router.prefetch('/money/add');
+    router.prefetch('/money/bills');
+    router.prefetch('/money/bill');
+  }, [router]);
 
   // Coming back from Add: say what was saved and offer Undo.
   useEffect(() => {
@@ -73,9 +53,11 @@ function MoneyPage() {
     const { id, amount, category, type } = added;
     const l = moneyLabel(type, category);
     show(`${rupees(amount)} ${l.en} saved`, async () => {
-      await deleteMoneyEntry(user.uid, id);
-      setEntries((prev) => prev.filter((e) => e.id !== id));
+      const removing = deleteMoneyEntry(user.uid, id);
+      changeMonth(user.uid, added.month ?? month, withoutEntry(id), removing);
+      await removing;
     });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user, show]);
 
   const totals = useMemo(() => {
@@ -96,21 +78,24 @@ function MoneyPage() {
   }, [entries, payments, bills, today]);
   const balance = totals.income - totals.spent;
 
-  // Delete at once and offer Undo, instead of asking first.
+  // Delete at once (the screen updates instantly, the save follows) and offer Undo.
   const remove = async (entry: MoneyEntry) => {
     if (!user) return;
     setError('');
+    const deleting = deleteMoneyEntry(user.uid, entry.id);
+    changeMonth(user.uid, month, withoutEntry(entry.id), deleting);
+    const l = moneyLabel(entry.type, entry.category);
+    show(`${l.en} ${rupees(entry.amount)} deleted`, async () => {
+      const { id: _old, month: _m, ...rest } = entry;
+      const { id, saved } = addMoneyEntryNow(user.uid, rest);
+      changeMonth(user.uid, month, withEntry({ ...entry, id }), saved);
+      await saved;
+    });
     try {
-      await deleteMoneyEntry(user.uid, entry.id);
-      setEntries((prev) => prev.filter((e) => e.id !== entry.id));
-      const l = moneyLabel(entry.type, entry.category);
-      show(`${l.en} ${rupees(entry.amount)} deleted`, async () => {
-        const { id: _old, month: _m, ...rest } = entry;
-        const id = await addMoneyEntry(user.uid, rest);
-        setEntries((prev) => [...prev, { ...entry, id }].sort((a, b) => b.date.localeCompare(a.date)));
-      });
+      await deleting;
     } catch (err) {
       logger.error('Deleting money entry failed', err);
+      changeMonth(user.uid, month, withEntry(entry));
       setError('Not deleted. Check the internet connection and try again.');
     }
   };
@@ -118,16 +103,19 @@ function MoneyPage() {
   const changeAmount = async (entry: MoneyEntry, amount: number) => {
     if (!user || amount === entry.amount) return;
     setError('');
+    const changing = updateMoneyEntry(user.uid, entry.id, { amount });
+    changeMonth(user.uid, month, withAmount(entry.id, amount), changing);
+    const l = moneyLabel(entry.type, entry.category);
+    show(`${l.en} changed to ${rupees(amount)}`, async () => {
+      const back = updateMoneyEntry(user.uid, entry.id, { amount: entry.amount });
+      changeMonth(user.uid, month, withAmount(entry.id, entry.amount), back);
+      await back;
+    });
     try {
-      await updateMoneyEntry(user.uid, entry.id, { amount });
-      setEntries((prev) => prev.map((e) => (e.id === entry.id ? { ...e, amount } : e)));
-      const l = moneyLabel(entry.type, entry.category);
-      show(`${l.en} changed to ${rupees(amount)}`, async () => {
-        await updateMoneyEntry(user.uid, entry.id, { amount: entry.amount });
-        setEntries((prev) => prev.map((e) => (e.id === entry.id ? { ...e, amount: entry.amount } : e)));
-      });
+      await changing;
     } catch (err) {
       logger.error('Changing money entry failed', err);
+      changeMonth(user.uid, month, withAmount(entry.id, entry.amount));
       setError('Not changed. Check the internet connection and try again.');
     }
   };
@@ -177,7 +165,7 @@ function MoneyPage() {
 
       <main className="mx-auto max-w-md space-y-5 p-4 pb-32 text-lg">
         <MonthSwitcher month={month} onChange={setMonth} />
-        {error && <ErrorNote message={error} onRetry={load} />}
+        {(error || loadError) && <ErrorNote message={error || loadError} onRetry={load} />}
 
         {loading ? (
           <LoadingNote />

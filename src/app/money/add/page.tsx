@@ -9,7 +9,8 @@ import { withAuth } from '@/components/Auth/with-auth';
 import { BrandLoader } from '@/components/app/brand-loader';
 import { Bi, BiLabel, ErrorNote, Keypad, chip, fieldClass, pill } from '@/components/apps/shared';
 import { useAuthUser } from '@/firebase/auth/use-auth-user';
-import { addMoneyEntry, type MoneyType } from '@/firebase/apps/household';
+import { addMoneyEntryNow, type MoneyType } from '@/firebase/apps/household';
+import { changeMonth, withEntry, withoutEntry } from '@/lib/money-store';
 import { dayKey, dayLabel, monthKey, rupees } from '@/lib/dates';
 import { MONEY_CATEGORIES } from '@/lib/household-labels';
 import { MONEY_ADDED_KEY } from '@/lib/money';
@@ -58,19 +59,23 @@ function AddMoneyContent() {
     if (!user || saving || !(value > 0) || !date || date > dayKey()) return;
     setSaving(category);
     setError('');
-    try {
-      const id = await addMoneyEntry(user.uid, { type, amount: value, category, date, ...(note.trim() ? { note: note.trim() } : {}) });
-      try {
-        sessionStorage.setItem(MONEY_ADDED_KEY, JSON.stringify({ id, amount: value, category, type }));
-      } catch {
-        /* storage unavailable: saved, just without the Undo bar */
-      }
-      backTo(router, '/money');
-    } catch (err) {
+    // Instant: the entry goes into the kept month and the screen returns at once; the save follows
+    // (and the entry is taken out again if the save fails).
+    const entry = { type, amount: value, category, date, ...(note.trim() ? { note: note.trim() } : {}) };
+    const month = date.slice(0, 7);
+    const uid = user.uid;
+    const { id, saved } = addMoneyEntryNow(uid, entry);
+    changeMonth(uid, month, withEntry({ ...entry, id, month }), saved);
+    saved.catch((err) => {
       logger.error('Saving money entry failed', err);
-      setError('Not saved. Check the internet connection and tap again.');
-      setSaving(null);
+      changeMonth(uid, month, withoutEntry(id));
+    });
+    try {
+      sessionStorage.setItem(MONEY_ADDED_KEY, JSON.stringify({ id, amount: value, category, type, month }));
+    } catch {
+      /* storage unavailable: saved, just without the Undo bar */
     }
+    backTo(router, '/money');
   };
 
   return (
