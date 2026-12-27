@@ -12,6 +12,7 @@ import { onReminderAction, remindersAvailable, scheduleReminders } from '@/lib/n
 import { dayKey, monthKey } from '@/lib/dates';
 import { buildReminders, loadLate, loadReminderSettings, saveLate, REMINDERS_KEY, type ReminderSettings } from '@/lib/reminders';
 import { logger } from '@/lib/logger';
+import { HOUSEHOLD_CHANGED } from '@/lib/data-events';
 
 /**
  * Keeps the phone's alarms in step with the data: medicine times, the milk default and planned power cuts.
@@ -53,10 +54,15 @@ export function ReminderSync() {
       setSeen((n) => n + 1);
     };
     window.addEventListener('focus', onFocus);
+    // A dose marked Taken, or today's milk saved, anywhere in the app: re-read today and re-arm, so
+    // today's ring is skipped at once (it used to wait until the app came back to the front).
+    const onHousehold = () => setSeen((n) => n + 1);
+    window.addEventListener(HOUSEHOLD_CHANGED, onHousehold);
     return () => {
       window.removeEventListener('storage', onStorage);
       window.removeEventListener('reminders-changed', read);
       window.removeEventListener('focus', onFocus);
+      window.removeEventListener(HOUSEHOLD_CHANGED, onHousehold);
     };
   }, []);
 
@@ -77,7 +83,7 @@ export function ReminderSync() {
     return () => {
       live = false;
     };
-  }, [available, uid]);
+  }, [available, uid, seen]);
 
   const { items } = useInventory();
   // Only look up TNPDCL when this phone can ring a power reminder.
@@ -125,7 +131,8 @@ export function ReminderSync() {
       } catch (err) {
         logger.error('Scheduling reminders failed', err);
       }
-    }, 1500);
+      // Short, so a Taken tap re-arms before the app can be closed and paused by Android.
+    }, 400);
     return () => {
       live = false;
       clearTimeout(t);

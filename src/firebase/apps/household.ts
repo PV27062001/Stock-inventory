@@ -11,6 +11,7 @@ import {
   type Query,
 } from 'firebase/firestore';
 import { firestore } from '@/firebase/setup';
+import { householdChanged } from '@/lib/data-events';
 
 /**
  * Data for the Medicines, Milk and Money apps. Everything lives under `users/{uid}/…`, which
@@ -38,11 +39,12 @@ export const doseId = (date: string, itemId: string, slot: string) => `${date}_$
 export const getDosesForDay = (uid: string, date: string) =>
   list<MedicineDose>(query(col(uid, 'medicineDoses'), where('date', '==', date)));
 
+// Each write tells the app (householdChanged), so the alarm sync skips today's ring at once.
 export const markDoseTaken = (uid: string, dose: Omit<MedicineDose, 'id'>) =>
-  setDoc(ref(uid, 'medicineDoses', doseId(dose.date, dose.itemId, dose.slot)), { ...dose, takenAt: serverTimestamp() });
+  setDoc(ref(uid, 'medicineDoses', doseId(dose.date, dose.itemId, dose.slot)), { ...dose, takenAt: serverTimestamp() }).then(householdChanged);
 
 export const unmarkDose = (uid: string, dose: Omit<MedicineDose, 'id'>) =>
-  deleteDoc(ref(uid, 'medicineDoses', doseId(dose.date, dose.itemId, dose.slot)));
+  deleteDoc(ref(uid, 'medicineDoses', doseId(dose.date, dose.itemId, dose.slot))).then(householdChanged);
 
 // ── Milk ─────────────────────────────────────────────────────────────────────
 
@@ -72,15 +74,15 @@ export const getMilkSettings = async (uid: string) => {
 };
 
 export const saveMilkSettings = (uid: string, settings: MilkSettings) =>
-  setDoc(ref(uid, 'milkSettings', 'main'), { ...settings, updatedAt: serverTimestamp() });
+  setDoc(ref(uid, 'milkSettings', 'main'), { ...settings, updatedAt: serverTimestamp() }).then(householdChanged);
 
 export const getMilkMonth = (uid: string, month: string) =>
   list<MilkEntry>(query(col(uid, 'milkEntries'), where('month', '==', month)));
 
 export const setMilkDay = (uid: string, date: string, litres: number, rate: number) =>
-  setDoc(ref(uid, 'milkEntries', date), { date, month: date.slice(0, 7), litres, rate, updatedAt: serverTimestamp() });
+  setDoc(ref(uid, 'milkEntries', date), { date, month: date.slice(0, 7), litres, rate, updatedAt: serverTimestamp() }).then(householdChanged);
 
-export const clearMilkDay = (uid: string, date: string) => deleteDoc(ref(uid, 'milkEntries', date));
+export const clearMilkDay = (uid: string, date: string) => deleteDoc(ref(uid, 'milkEntries', date)).then(householdChanged);
 
 export const getMilkPayment = async (uid: string, month: string) => {
   const snap = await getDoc(ref(uid, 'milkPayments', month));

@@ -61,3 +61,16 @@ One card per kind: on/off, time (milk, power), Full screen with sound or Pop-up,
 - `reminders-v1` `medicine.muted`: clock times (HH:MM) that must not ring on this phone, set from the Medicines home ("Ring the phone" off in the time sheet). `buildReminders` skips doses at those times.
 - Changing a time of day on the Medicines home rewrites the medicines' `reminderTimes`; `ReminderSync` re-arms from the new times (its change key includes `doseAmount` and `withFood`).
 
+## Keeping alarms in step (bug fix, 27 Dec 2026)
+- Bug: a dose marked **Taken** still rang. Each screen and `ReminderSync` had its own copy of the
+  data, and `ReminderSync` only re-read today's doses when the app came back to the front, so the
+  alarm for that dose stayed armed for today.
+- Fix (`src/lib/data-events.ts`): `markDoseTaken`, `unmarkDose`, `setMilkDay`, `clearMilkDay` and
+  `saveMilkSettings` fire `household-changed`; `ReminderSync` listens and re-reads today's doses,
+  milk and the milk default, then re-arms (today's ring is skipped for anything done). `useInventory`
+  fires `inventory-changed` after add/update/delete and every other instance (including
+  `ReminderSync`) re-reads, so new medicines and moved times reach the alarms at once.
+- The re-arm runs 0.4 s after a change (was 1.5 s) so it finishes before the app can be closed.
+- Proven in the harness with a stand-in for the phone's alarms (`build-v3/alarm-probe.py`,
+  `alarm-test.mjs`): Taken on a dose due tonight moved its alarm to tomorrow at once; undo put it back.
+
