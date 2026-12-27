@@ -16,6 +16,7 @@ import { ReminderSync } from '@/components/reminders/reminder-sync';
 import { NavTracker } from '@/components/app/nav-tracker';
 import { VeeduIntro } from '@/components/app/veedu-mark';
 import { SetupPrompt } from '@/components/app/setup-prompt';
+import { StaleBuildGuard } from '@/components/app/stale-build-guard';
 import { moduleScript } from '@/modules/module-paths';
 
 export const metadata: Metadata = {
@@ -79,6 +80,7 @@ export default function RootLayout({
                 <div aria-hidden className="pointer-events-none fixed inset-x-0 bottom-0 z-[60] h-[env(safe-area-inset-bottom)] bg-[var(--nav-bar-color,hsl(var(--background)))] transition-colors duration-200" />
                 <VeeduIntro />
                 <SetupPrompt />
+                <StaleBuildGuard />
                 <SystemBarsSync />
                 <NavTracker />
                 <ReminderSync />
