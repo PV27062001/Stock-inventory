@@ -19,4 +19,6 @@ export const todaysSlots = (items: InventoryItem[]) =>
     .flatMap(slotsFor)
     .sort((a, b) => a.sortKey.localeCompare(b.sortKey));
 
-export const perDay = (item: InventoryItem) => Math.max(1, item.reminderTimes?.length || Number(item.dosage) || 1);
+/** Tablets used per day: doses a day × tablets each time (½, 1 or 2). */
+export const perDay = (item: InventoryItem) =>
+  Math.max(1, item.reminderTimes?.length || Number(item.dosage) || 1) * (item.doseAmount && item.doseAmount > 0 ? item.doseAmount : 1);

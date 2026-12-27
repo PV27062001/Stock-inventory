@@ -7,13 +7,16 @@ import android.content.Context;
 import android.content.Intent;
 import android.database.Cursor;
 import android.net.Uri;
+import android.content.pm.PackageManager;
 import android.os.Build;
+import android.os.PowerManager;
 import android.provider.OpenableColumns;
 import android.provider.Settings;
 
 import androidx.activity.result.ActivityResult;
 import androidx.core.app.ActivityCompat;
 import androidx.core.app.NotificationManagerCompat;
+import androidx.core.content.ContextCompat;
 
 import com.getcapacitor.JSArray;
 import com.getcapacitor.JSObject;
@@ -38,6 +41,7 @@ import java.util.List;
 public class ReminderPlugin extends Plugin {
 
     private static final int REQ_NOTIFICATIONS = 7301;
+    private static final int REQ_CAMERA = 7302;
 
     /** Replaces every scheduled reminder with the given list. */
     @PluginMethod
@@ -87,6 +91,11 @@ public class ReminderPlugin extends Plugin {
         out.put("notifications", ReminderScheduler.canPost(c));
         out.put("exactAlarm", ReminderScheduler.canExact(c)); // always allowed below Android 12
         out.put("fullScreen", fullScreen);
+        out.put("overApps", Settings.canDrawOverlays(c)); // 2.0+: full screen even while the phone is in use
+        // 2.0+, for the first-run setup screen.
+        out.put("camera", ContextCompat.checkSelfPermission(c, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED);
+        PowerManager pm = c.getSystemService(PowerManager.class);
+        out.put("battery", pm != null && pm.isIgnoringBatteryOptimizations(c.getPackageName()));
         call.resolve(out);
     }
 
@@ -119,6 +128,20 @@ public class ReminderPlugin extends Plugin {
                 if (Build.VERSION.SDK_INT >= 31) {
                     activity.startActivity(new Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, Uri.parse(pkg)));
                 }
+            } else if ("camera".equals(which)) {
+                // Asked in the app; after a permanent "Don't allow" only the app's settings page works.
+                boolean asked = ReminderScheduler.prefs(getContext()).getBoolean("cameraAsked", false);
+                if (!asked || ActivityCompat.shouldShowRequestPermissionRationale(activity, Manifest.permission.CAMERA)) {
+                    ReminderScheduler.prefs(getContext()).edit().putBoolean("cameraAsked", true).apply();
+                    ActivityCompat.requestPermissions(activity, new String[]{Manifest.permission.CAMERA}, REQ_CAMERA);
+                } else {
+                    activity.startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse(pkg)));
+                }
+            } else if ("battery".equals(which)) {
+                // Lets reminders ring even when the phone's battery saver would stop the app.
+                activity.startActivity(new Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse(pkg)));
+            } else if ("overApps".equals(which)) {
+                activity.startActivity(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse(pkg)));
             } else if ("fullScreen".equals(which)) {
                 if (Build.VERSION.SDK_INT >= 34) {
                     activity.startActivity(new Intent(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT, Uri.parse(pkg)));

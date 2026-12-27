@@ -7,7 +7,7 @@ import { ArrowLeft, ArrowRight, Check, Loader2, NotebookPen } from 'lucide-react
 import { PageHeader } from '@/components/ui/page-header';
 import { withAuth } from '@/components/Auth/with-auth';
 import { BrandLoader } from '@/components/app/brand-loader';
-import { Bi, ErrorNote, Keypad, chip, fieldClass, pill } from '@/components/apps/shared';
+import { Bi, BiLabel, ErrorNote, Keypad, chip, fieldClass, pill } from '@/components/apps/shared';
 import { useAuthUser } from '@/firebase/auth/use-auth-user';
 import { addMoneyEntry, type MoneyType } from '@/firebase/apps/household';
 import { dayKey, dayLabel, monthKey, rupees } from '@/lib/dates';
@@ -124,10 +124,10 @@ function AddMoneyContent() {
 
             <div className="flex flex-wrap gap-2" role="group" aria-label="When">
               <button type="button" onClick={() => setDate(dayKey())} aria-pressed={date === dayKey()} className={chip(date === dayKey())}>
-                Today · இன்று
+                <BiLabel en="Today" ta="இன்று" />
               </button>
               <button type="button" onClick={() => setDate(yesterday())} aria-pressed={date === yesterday()} className={chip(date === yesterday())}>
-                Yesterday · நேற்று
+                <BiLabel en="Yesterday" ta="நேற்று" />
               </button>
               {date !== dayKey() && date !== yesterday() && <span className={`${chip(true)} inline-flex items-center`}>{dayLabel(date)}</span>}
             </div>
@@ -158,7 +158,7 @@ function AddMoneyContent() {
               </label>
             ) : (
               <button type="button" onClick={() => setNoteOpen(true)} className="flex min-h-14 items-center gap-2 rounded-xl px-2 font-semibold text-primary">
-                <NotebookPen className="h-5 w-5" aria-hidden /> Add a note · குறிப்பு
+                <NotebookPen className="h-5 w-5" aria-hidden /> <BiLabel en="Add a note" ta="குறிப்பு" align="start" />
               </button>
             )}
             <input type="date" value={date} max={dayKey()} onChange={(e) => setDate(e.target.value)} aria-label="Another date" className={fieldClass} />

@@ -1,41 +1,26 @@
 'use client';
 
-/** Branded full-screen loader — shows the shop identity with a gentle animation. */
+import { VeeduMark } from '@/components/app/veedu-mark';
+
+/** Full-screen loader: the Veedu logo with the light hopping window to window, and the name. */
 export function BrandLoader({ label }: { label?: string }) {
   return (
     <div className="flex min-h-screen w-full flex-col items-center justify-center gap-5 bg-background">
-      {/* Spinning ring around a softly pulsing emblem */}
-      <div className="relative flex h-24 w-24 items-center justify-center">
-        <span className="absolute inset-0 rounded-full border-4 border-primary/15" />
-        <span className="absolute inset-0 animate-spin rounded-full border-4 border-transparent border-t-primary [animation-duration:900ms]" />
-        <span className="animate-pulse text-4xl">🍲</span>
+      <VeeduMark mode="loop" size={112} />
+      <div className="px-6 text-center">
+        <p className="text-2xl font-extrabold tracking-tight text-foreground">Veedu</p>
+        <p className="mt-0.5 text-sm font-semibold text-muted-foreground">வீடு</p>
       </div>
-
-      <div className="text-center px-6">
-        <p className="text-2xl font-extrabold tracking-tight text-foreground">ஸ்ரீ அம்மன்</p>
-        <p className="mt-0.5 text-sm font-medium text-muted-foreground">சமையல் பாத்திரகடை</p>
-      </div>
-
-      {label && <p className="text-xs text-muted-foreground">{label}</p>}
-
-      {/* Bouncing dots */}
-      <div className="flex gap-1.5">
-        <span className="h-2 w-2 animate-bounce rounded-full bg-primary [animation-delay:-200ms]" />
-        <span className="h-2 w-2 animate-bounce rounded-full bg-primary [animation-delay:-100ms]" />
-        <span className="h-2 w-2 animate-bounce rounded-full bg-primary" />
-      </div>
+      {label && <p className="text-sm text-muted-foreground">{label}</p>}
     </div>
   );
 }
 
-/** Compact inline loader for data loading inside a page section. */
+/** Compact loader inside a page section: the small logo with the hopping light, and a label. */
 export function DataLoader({ label }: { label?: string }) {
   return (
-    <div className="flex flex-col items-center justify-center gap-3 py-12">
-      <div className="relative flex h-12 w-12 items-center justify-center">
-        <span className="absolute inset-0 rounded-full border-4 border-primary/15" />
-        <span className="absolute inset-0 animate-spin rounded-full border-4 border-transparent border-t-primary [animation-duration:900ms]" />
-      </div>
+    <div className="flex flex-col items-center justify-center gap-3 py-12" role="status">
+      <VeeduMark mode="loop" size={56} />
       {label && <p className="text-sm text-muted-foreground">{label}</p>}
     </div>
   );

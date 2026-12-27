@@ -31,14 +31,14 @@ export function NumberSearch({ value, onChange }: { value: string; onChange: (va
         placeholder={letters ? 'Search by name or profession' : 'Search by mobile number'}
         value={value}
         onChange={(e) => onChange(e.target.value)}
-        className="pl-10 pr-20 h-12 rounded-lg border border-border bg-card text-foreground placeholder:text-muted-foreground focus:ring-2 focus:ring-primary focus:border-transparent"
+        className="pl-10 pr-20 h-14 rounded-lg border border-border bg-card text-foreground placeholder:text-muted-foreground focus:ring-2 focus:ring-primary focus:border-transparent"
       />
       <button
         type="button"
         onMouseDown={(e) => e.preventDefault()}
         onClick={switchKeyboard}
         aria-label={letters ? 'Use number pad' : 'Type letters'}
-        className="absolute right-1 top-1/2 -translate-y-1/2 h-10 min-w-16 rounded-md bg-secondary px-3 text-sm font-bold text-primary"
+        className="absolute right-1 top-1/2 -translate-y-1/2 h-12 min-w-16 rounded-md bg-secondary px-3 text-sm font-bold text-primary"
       >
         {letters ? '123' : 'ABC'}
       </button>

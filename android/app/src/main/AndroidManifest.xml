@@ -87,6 +87,11 @@
     <!-- Reminders: exact alarms, full-screen alarm over the lock screen, re-arm after reboot -->
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" android:maxSdkVersion="32" />
     <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
+    <!-- Optional (2.0): lets a full-screen reminder open over the app in use, like alarm apps; the
+         person allows it in Settings, Reminders. Without it Android shows a pop-up while the phone is in use. -->
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
+    <!-- 2.0: the setup screen asks to keep reminders running when the battery saver is on. -->
+    <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
     <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />

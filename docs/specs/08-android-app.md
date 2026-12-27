@@ -16,7 +16,9 @@ page can't do.
 
 ## Launch splash (1.6+)
 - `AppTheme.NoActionBarLaunch` (`res/values/styles.xml`) sets `windowSplashScreenBackground`
-  (`#F8F9FA`), the launcher foreground as the icon, and `postSplashScreenTheme`.
+  (`#F8F9FA`), `@drawable/ic_splash` (1.9: the Veedu tile as an indigo circle with the house; the
+  white launcher foreground would vanish on the light background) as the icon, and `postSplashScreenTheme`.
+  Older phones show `drawable*/splash.png`: white with the Veedu icon in the middle.
 - `MainActivity` calls `SplashScreen.installSplashScreen` and keeps it on screen until
   `MainActivity.markPageReady()`: from the web's `SystemBars.ready()` (sent after the first
   screen has painted), or the WebView's `onPageLoaded` (older web code, or the offline error page),
@@ -78,7 +80,12 @@ copy app/build/outputs/apk/release/app-release.apk → deploy/SriAmman-<version>
 ```
 - Signing key path comes from `android/keystore.properties` (gitignored). Every APK must use the
   same key, or phones refuse the update.
-- Bump `versionCode` and `versionName` in `android/app/build.gradle`. Current: **1.8 / build 9** (27 Dec 2026: no native change from 1.7, rebuilt so phones with 1.7 update; the v3 light top needs no APK change because `SystemBarsPlugin` picks dark status icons by luminance). 1.7 / build 8 added reminders (`REMINDERS_BUILD` stays 8, the minimum build for reminders). 1.6 / build 7 was
+- Bump `versionCode` and `versionName` in `android/app/build.gradle`. Current: **2.0 / build 11** (27 Dec 2026: optional `SYSTEM_ALERT_WINDOW` so a full-screen reminder opens over the app in use, see 12-reminders; `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS`; `Reminder.permissions()` also returns `camera` and `battery`, and `request()` takes `camera` (in-app prompt, then the app's settings page after a permanent denial), `battery` and `overApps`, for the setup screen `/setup`, spec 01). 1.9 / build 10 (27 Dec 2026: app renamed **Veedu**
+  (`app_name`, `capacitor.config.ts`), new launcher icon (adaptive: `@drawable/ic_launcher_background`
+  indigo gradient + `ic_launcher_foreground` + `ic_launcher_monochrome` for Android 13 themed icons;
+  legacy square and round PNGs), the splash icon above, and `ic_stat_veedu` as the reminder
+  notification's small icon instead of the system bell; all rendered by `make-icons.mjs`).
+  1.8 / build 9 (27 Dec 2026: no native change from 1.7, rebuilt so phones with 1.7 update; the v3 light top needs no APK change because `SystemBarsPlugin` picks dark status icons by luminance). 1.7 / build 8 added reminders (`REMINDERS_BUILD` stays 8, the minimum build for reminders). 1.6 / build 7 was
   (35.7 MB, launch splash until the first paint). 1.5 / build 6 added the
   built-in scanner.
 - Once the APK is shared, set `public/app-version.json` `latestBuild` to the new build so installed

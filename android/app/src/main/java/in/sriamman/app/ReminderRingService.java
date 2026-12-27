@@ -104,7 +104,7 @@ public class ReminderRingService extends Service {
             // Started as a foreground service, so it must still call startForeground before it ends.
             if (foregroundId == null) {
                 Notification n = new NotificationCompat.Builder(this, ReminderScheduler.CH_SILENT)
-                        .setSmallIcon(android.R.drawable.ic_popup_reminder).setContentTitle("Reminder").build();
+                        .setSmallIcon(R.drawable.ic_stat_veedu).setContentTitle("Reminder").build();
                 ReminderScheduler.ensureChannelsFor(this);
                 startForegroundCompat(item == null ? 1 : item.notificationId(), n);
                 foregroundId = "";
@@ -133,6 +133,18 @@ public class ReminderRingService extends Service {
             getSystemService(NotificationManager.class).notify(item.notificationId(), n);
         }
         boolean full = item.isFull();
+        // Android turns a full-screen intent into a pop-up while the phone is unlocked and in use.
+        // With "Display over other apps" allowed, open the alarm screen straight away instead.
+        if (full && android.provider.Settings.canDrawOverlays(this)) {
+            try {
+                Intent screen = new Intent(this, ReminderAlarmActivity.class);
+                screen.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+                screen.putExtra(ReminderScheduler.EXTRA_JSON, item.toJson().toString());
+                startActivity(screen);
+            } catch (RuntimeException e) {
+                // The notification (with its full-screen intent) is still there.
+            }
+        }
         long ms = full ? RING_MS : SHORT_MS;
         ReminderSound.start(this, item.sound, full, ms);
         if (full && !"silent".equals(item.sound)) vibrate();

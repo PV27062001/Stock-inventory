@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { BiLabel } from '@/components/apps/shared';
 
 export type PricePoint = { date: string; value: number };
 
@@ -102,7 +103,7 @@ export function PriceChart({ points, unit = 'per gram' }: { points: PricePoint[]
 
       <details className="mt-3">
         <summary className="flex min-h-12 cursor-pointer list-none items-center text-base font-semibold text-primary">
-          Show as a list · பட்டியல்
+          <BiLabel en="Show as a list" ta="பட்டியல்" align="start" />
         </summary>
         <ul className="divide-y divide-border overflow-hidden rounded-2xl bg-background">
           {[...points].reverse().map((p) => (

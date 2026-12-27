@@ -14,11 +14,13 @@ import { AppUpdateBanner } from '@/components/app/app-update-banner';
 import { SystemBarsSync } from '@/components/app/system-bars-sync';
 import { ReminderSync } from '@/components/reminders/reminder-sync';
 import { NavTracker } from '@/components/app/nav-tracker';
+import { VeeduIntro } from '@/components/app/veedu-mark';
+import { SetupPrompt } from '@/components/app/setup-prompt';
 import { moduleScript } from '@/modules/module-paths';
 
 export const metadata: Metadata = {
-  title: 'Sri Amman - Inventory & Ledger',
-  description: 'Inventory and rental ledger for the shop',
+  title: 'Veedu · வீடு',
+  description: 'Home stock, medicines, milk, money, gold and power cuts, and the Sri Amman shop ledger, in one app',
   manifest: '/manifest.webmanifest',
   // iOS ignores SVG home-screen icons, so it gets a PNG; browsers use the SVG / PNG favicon.
   icons: {
@@ -28,11 +30,11 @@ export const metadata: Metadata = {
     ],
     apple: { url: '/apple-touch-icon.png', sizes: '180x180', type: 'image/png' },
   },
-  appleWebApp: { capable: true, statusBarStyle: 'default', title: 'Sri Amman' },
+  appleWebApp: { capable: true, statusBarStyle: 'default', title: 'Veedu' },
 };
 
 export const viewport: Viewport = {
-  themeColor: '#1A73E8',
+  themeColor: '#1D2A5C',
   width: 'device-width',
   initialScale: 1,
   maximumScale: 1,
@@ -75,6 +77,8 @@ export default function RootLayout({
                     through them on any page (height is 0 where there are no system-bar insets). */}
                 <div id="status-bar-strip" aria-hidden className="pointer-events-none fixed inset-x-0 top-0 z-[60] h-[env(safe-area-inset-top)] bg-[hsl(var(--app-bar))]" />
                 <div aria-hidden className="pointer-events-none fixed inset-x-0 bottom-0 z-[60] h-[env(safe-area-inset-bottom)] bg-[var(--nav-bar-color,hsl(var(--background)))] transition-colors duration-200" />
+                <VeeduIntro />
+                <SetupPrompt />
                 <SystemBarsSync />
                 <NavTracker />
                 <ReminderSync />

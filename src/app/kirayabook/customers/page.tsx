@@ -276,7 +276,7 @@ export default function CustomersPage() {
             </p>
             {!searchTerm && (
               <Link href="/kirayabook/add-customer" className="mt-5 inline-flex">
-                <Button className="rounded-full">
+                <Button className="h-12 rounded-full px-6 text-base">
                   <Plus className="w-4 h-4 mr-1" /> Add customer
                 </Button>
               </Link>

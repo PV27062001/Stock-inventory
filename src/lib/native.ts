@@ -4,7 +4,7 @@
 
 type CapacitorGlobal = { isNativePlatform?: () => boolean };
 
-/** True only inside the Sri Amman Android app. */
+/** True only inside the Veedu Android app (package in.sriamman.app). */
 export const isNativeApp = (): boolean => {
   if (typeof window === 'undefined') return false;
   const cap = (window as unknown as { Capacitor?: CapacitorGlobal }).Capacitor;
@@ -112,7 +112,16 @@ export interface NativeReminder {
 /** First APK that has the reminder plugin. */
 export const REMINDERS_BUILD = 8;
 
-export type ReminderPermissions = { notifications: boolean; exactAlarm: boolean; fullScreen: boolean };
+/** `overApps` (APK 2.0+): Display over other apps, so a full-screen reminder opens even while the phone is in use. */
+export type ReminderPermissions = {
+  notifications: boolean;
+  exactAlarm: boolean;
+  fullScreen: boolean;
+  overApps?: boolean;
+  /** APK 2.0+ (setup screen): camera for the barcode scanner, and battery saver not stopping reminders. */
+  camera?: boolean;
+  battery?: boolean;
+};
 
 type ReminderPlugin = {
   schedule: (o: { list: NativeReminder[] }) => Promise<void>;

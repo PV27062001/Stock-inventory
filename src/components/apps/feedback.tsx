@@ -18,6 +18,11 @@ export function DoneScreen({ open, title, detail, onClose }: { open: boolean; ti
 
   useEffect(() => {
     if (!open) return;
+    try {
+      navigator.vibrate?.(30);
+    } catch {
+      /* haptics are optional */
+    }
     const t = setTimeout(() => closeRef.current(), DONE_MS);
     return () => clearTimeout(t);
   }, [open]);
@@ -29,17 +34,24 @@ export function DoneScreen({ open, title, detail, onClose }: { open: boolean; ti
       aria-live="polite"
       className="fixed inset-0 z-[80] flex flex-col items-center justify-center bg-background px-6 pb-[env(safe-area-inset-bottom)] pt-[env(safe-area-inset-top)] text-center"
     >
-      <span className="flex h-24 w-24 items-center justify-center rounded-full bg-tint text-tint-foreground">
-        <svg viewBox="0 0 24 24" className="h-12 w-12" fill="none" stroke="currentColor" strokeWidth={2.5} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-          <path className="done-tick" d="M5 12.5l4.5 4.5L19 7.5" pathLength={1} />
-        </svg>
+      <span className="done-wrap" aria-hidden>
+        <span className="done-ring" />
+        <span className="done-ring done-ring-2" />
+        {[0, 45, 90, 135, 180, 225, 270, 315].map((a) => (
+          <span key={a} className="done-dot" style={{ '--a': `${a}deg` } as React.CSSProperties} />
+        ))}
+        <span className="done-circle flex h-24 w-24 items-center justify-center rounded-full bg-primary text-primary-foreground">
+          <svg viewBox="0 0 24 24" className="h-12 w-12" fill="none" stroke="currentColor" strokeWidth={2.5} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+            <path className="done-tick" d="M5 12.5l4.5 4.5L19 7.5" pathLength={1} />
+          </svg>
+        </span>
       </span>
-      <p className="mt-6 max-w-xs text-2xl font-semibold text-foreground">{title}</p>
-      {detail && <p className="mt-2 max-w-xs text-base text-muted-foreground">{detail}</p>}
+      <p className="done-rise mt-6 max-w-xs text-2xl font-semibold text-foreground">{title}</p>
+      {detail && <p className="done-rise mt-2 max-w-xs text-base text-muted-foreground">{detail}</p>}
       <button
         type="button"
         onClick={onClose}
-        className="mt-10 flex h-14 w-full max-w-xs items-center justify-center rounded-full bg-primary text-lg font-semibold text-primary-foreground"
+        className="done-rise mt-10 flex h-14 w-full max-w-xs items-center justify-center rounded-full bg-primary text-lg font-semibold text-primary-foreground"
       >
         Done
       </button>
@@ -65,7 +77,7 @@ export function useUndo() {
   }, []);
 
   const bar = state ? (
-    <div role="status" aria-live="polite" className="fixed inset-x-0 bottom-[calc(env(safe-area-inset-bottom)+5rem)] z-[75] mx-auto max-w-md px-3">
+    <div role="status" aria-live="polite" className="snack-in fixed inset-x-0 bottom-[calc(env(safe-area-inset-bottom)+5rem)] z-[75] mx-auto max-w-md px-3">
       <div className="flex items-center gap-3 rounded-3xl bg-card py-1.5 pl-4 pr-1.5 text-foreground shadow-elevated">
         <Check className="h-5 w-5 shrink-0 text-ok" aria-hidden />
         <p className="min-w-0 flex-1 truncate text-base font-medium">{state.message}</p>

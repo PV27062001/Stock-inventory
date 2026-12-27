@@ -1,13 +1,13 @@
 {
-  "name": "Sri Amman Samayal Pathirakadai",
-  "short_name": "Sri Amman",
-  "description": "Inventory and rental ledger for the shop",
+  "name": "Veedu · வீடு",
+  "short_name": "Veedu",
+  "description": "Home stock, medicines, milk, money, gold and power cuts, and the Sri Amman shop ledger, in one app",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
   "orientation": "portrait",
-  "background_color": "#F8F9FA",
-  "theme_color": "#1A73E8",
+  "background_color": "#FFFFFF",
+  "theme_color": "#1D2A5C",
   "icons": [
     {
       "src": "/icons/icon-192.png",

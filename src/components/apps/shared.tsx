@@ -187,6 +187,20 @@ export function Bi({ en, ta, className = '' }: { en: string; ta?: string; classN
   );
 }
 
+/**
+ * A tappable label in two languages: the English word, with the Tamil smaller directly under it (as
+ * bilingual apps do), never "English · Tamil" on one line, which breaks badly on small phones.
+ * Long words wrap rather than being cut off.
+ */
+export function BiLabel({ en, ta, align = 'center' }: { en: string; ta?: string; align?: 'center' | 'start' }) {
+  return (
+    <span className={`flex min-w-0 flex-col leading-tight ${align === 'start' ? 'items-start text-left' : 'items-center text-center'}`}>
+      <span className="break-words">{en}</span>
+      {ta && <span className="break-words text-xs font-medium opacity-80">{ta}</span>}
+    </span>
+  );
+}
+
 const STATUS = {
   ok: { cls: 'text-ok', icon: Check },
   warn: { cls: 'text-warn', icon: Clock },
@@ -228,7 +242,7 @@ export function useUndo({ aboveNav = false }: { aboveNav?: boolean } = {}) {
     <div
       role="status"
       aria-live="polite"
-      className={`fixed inset-x-0 z-[75] mx-auto max-w-md px-3 ${
+      className={`snack-in fixed inset-x-0 z-[75] mx-auto max-w-md px-3 ${
         aboveNav ? 'bottom-[calc(env(safe-area-inset-bottom)+5.5rem)]' : 'bottom-[calc(env(safe-area-inset-bottom)+1rem)]'
       }`}
     >
@@ -348,9 +362,9 @@ export function BottomSheet({
   return (
     <DialogPrimitive.Root open={open} onOpenChange={(o) => !o && onClose()}>
       <DialogPrimitive.Portal>
-        <DialogPrimitive.Overlay className="fixed inset-0 z-[70] bg-black/50 data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0" />
+        <DialogPrimitive.Overlay className="sheet-overlay fixed inset-0 z-[70] bg-black/50 data-[state=closed]:animate-out data-[state=closed]:fade-out-0" />
         <DialogPrimitive.Content
-          className="fixed inset-x-0 bottom-0 z-[71] mx-auto max-h-[92vh] max-w-md overflow-y-auto rounded-t-[1.75rem] bg-background px-3 pb-[calc(env(safe-area-inset-bottom)+0.75rem)] pt-2 shadow-elevated outline-none data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:slide-out-to-bottom data-[state=open]:slide-in-from-bottom"
+          className="sheet-panel fixed inset-x-0 bottom-0 z-[71] mx-auto max-h-[92vh] max-w-md overflow-y-auto rounded-t-[1.75rem] bg-background px-3 pb-[calc(env(safe-area-inset-bottom)+0.75rem)] pt-2 shadow-elevated outline-none data-[state=closed]:animate-out data-[state=closed]:slide-out-to-bottom"
           onOpenAutoFocus={(e) => e.preventDefault()}
         >
           <div className="mx-auto mb-2 h-1.5 w-12 rounded-full bg-border" aria-hidden />

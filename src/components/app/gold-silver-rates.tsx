@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState, useCallback } from 'react';
 import { Check, RefreshCw } from 'lucide-react';
-import { pill } from '@/components/apps/shared';
+import { BiLabel, pill } from '@/components/apps/shared';
 import { DataLoader } from '@/components/app/brand-loader';
 import { PriceChart, type PricePoint } from '@/components/app/price-chart';
 
@@ -87,9 +87,13 @@ export function GoldSilverRates() {
       <div className="flex items-center gap-2">
         <div className="flex flex-1 divide-x divide-border overflow-hidden rounded-full border border-border">
         {(['gold', 'silver'] as const).map((m) => (
-          <button key={m} onClick={() => setMetal(m)} className={seg(metal === m)} aria-pressed={metal === m}>
-            {metal === m && <Check className="h-[18px] w-[18px]" aria-hidden />}
-            {m === 'gold' ? 'Gold · தங்கம்' : 'Silver · வெள்ளி'}
+          <button key={m} onClick={() => setMetal(m)} className={`${seg(metal === m)} h-14 min-w-0 flex-col gap-0 leading-tight`} aria-pressed={metal === m}>
+            {/* English with the Tamil under it, so both fit even at 320px. */}
+            <span className="flex items-center gap-1">
+              {metal === m && <Check className="h-4 w-4 shrink-0" aria-hidden />}
+              {m === 'gold' ? 'Gold' : 'Silver'}
+            </span>
+            <span className="text-xs font-medium opacity-80">{m === 'gold' ? 'தங்கம்' : 'வெள்ளி'}</span>
           </button>
         ))}
         </div>
@@ -109,7 +113,7 @@ export function GoldSilverRates() {
         <div className="rounded-3xl bg-card py-10 text-center">
           <p className="font-medium text-destructive">Could not load live rates. · விலை கிடைக்கவில்லை</p>
           <button onClick={() => load(true)} className={`mt-3 ${pill('tonal')}`}>
-            Try again · மீண்டும் முயற்சி
+            <BiLabel en="Try again" ta="மீண்டும் முயற்சி" />
           </button>
         </div>
       ) : (

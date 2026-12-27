@@ -11,7 +11,14 @@ import { doseId } from '@/firebase/apps/household';
 
 export const REMINDERS_KEY = 'reminders-v1';
 
-export type MedicineReminder = { on: boolean; style: ReminderStyle; sound: ReminderSound; soundName?: string };
+export type MedicineReminder = {
+  on: boolean;
+  style: ReminderStyle;
+  sound: ReminderSound;
+  soundName?: string;
+  /** Medicines only: clock times (HH:MM) that must not ring on this phone (Medicines home, "Ring the phone"). */
+  muted?: string[];
+};
 export type TimedReminder = MedicineReminder & { time: string }; // 'HH:MM'
 export type ReminderSettings = { medicine: MedicineReminder; milk: TimedReminder; power: TimedReminder };
 
@@ -32,6 +39,7 @@ function clean<T extends MedicineReminder>(raw: unknown, base: T): T {
   if (STYLES.includes(r.style as ReminderStyle)) out.style = r.style as ReminderStyle;
   if (SOUNDS.includes(r.sound as ReminderSound)) out.sound = r.sound as ReminderSound;
   if (typeof r.soundName === 'string' && r.soundName) out.soundName = r.soundName.slice(0, 120);
+  if (Array.isArray(r.muted)) out.muted = r.muted.filter((x): x is string => typeof x === 'string' && TIME.test(x)).slice(0, 8);
   if ('time' in base && typeof r.time === 'string' && TIME.test(r.time)) (out as unknown as TimedReminder).time = r.time;
   return out;
 }
@@ -130,12 +138,15 @@ export function buildReminders({ settings, doses, milkDefault, powerCuts, area, 
     for (const s of doses) {
       const t = s.time ? parseTime(s.time) : null;
       if (!t) continue; // "dose 1 of 3" slots have no clock time
+      if (settings.medicine.muted?.includes(`${pad(t[0])}:${pad(t[1])}`)) continue; // switched off for this time of day
       const hhmm = `${pad(t[0])}${pad(t[1])}`;
       const id = `med-${s.item.id}-${hhmm}`;
       if (seen.has(id)) continue;
       seen.add(id);
       const at = nextDaily(now, t[0], t[1]);
-      const body = [s.item.dosage, s.item.notes].filter(Boolean).join(' · ') || 'Time for your medicine';
+      const amount = s.item.doseAmount && s.item.doseAmount > 0 ? s.item.doseAmount : 1;
+      const food = s.item.withFood === 'before' ? 'before food' : s.item.withFood === 'after' ? 'after food' : '';
+      const body = [`${amount === 0.5 ? '½' : amount} tablet${amount > 1 ? 's' : ''}`, food, s.item.notes].filter(Boolean).join(' · ');
       out.push({
         id,
         kind: 'medicine',

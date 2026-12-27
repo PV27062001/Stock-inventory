@@ -6,7 +6,7 @@ import { useEffect, useState, Suspense } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
-import { ShoppingBasket, BookOpen } from 'lucide-react';
+import { VeeduMark } from '@/components/app/veedu-mark';
 import { signInWithGoogle, signOut, UnauthorizedEmailError } from '@/firebase/auth/auth-service';
 import { useAuthUser } from '@/firebase/auth/use-auth-user';
 import { BrandLoader } from '@/components/app/brand-loader';
@@ -58,16 +58,13 @@ function LoginContent() {
   return (
     <main className="min-h-screen p-4 flex flex-col justify-center items-center bg-background">
       <div className="mb-10 text-center">
-        <div className="w-16 h-16 bg-tint rounded-full flex items-center justify-center mx-auto mb-4">
-          <div className="flex gap-2">
-            <ShoppingBasket className="w-5 h-5 text-tint-foreground" />
-            <BookOpen className="w-5 h-5 text-tint-foreground" />
-          </div>
+        <div className="mx-auto mb-4 flex justify-center">
+          <VeeduMark size={88} />
         </div>
-        <h1 className="text-4xl font-semibold tracking-tight text-foreground mb-2">Sri Amman</h1>
-        <p className="text-muted-foreground text-base font-medium mb-1">Samayal Pathirakadai</p>
+        <h1 className="text-4xl font-extrabold tracking-tight text-foreground">Veedu</h1>
+        <p className="mb-2 text-base font-bold text-muted-foreground">வீடு · by Sri Amman</p>
         <p className="text-sm text-muted-foreground max-w-sm mx-auto">
-          Manage your inventory and rental records all in one place. Track groceries, medicines, and customer transactions effortlessly.
+          Home stock, medicines, milk, money, gold rates and power cuts, and the shop&apos;s ledger, all in one place.
         </p>
       </div>
 

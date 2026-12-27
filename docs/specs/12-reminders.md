@@ -46,3 +46,18 @@ One card per kind: on/off, time (milk, power), Full screen with sound or Pop-up,
 - If the dose or milk reads fail (offline), the sync schedules without the skip-today rule.
 - Medicine slots without a clock time get no reminder.
 - Depends on the native builder exporting the reminder API in `native.ts`; the medicines and milk apps must handle the deep links above.
+
+## Full screen while the phone is in use (APK 2.0)
+- Android shows a full-screen reminder as a pop-up (heads-up) while the phone is unlocked and in use;
+  the full screen only appears when the screen is off or locked (Google's Clock behaves the same).
+- 2.0 adds the optional **Display over other apps** permission (`SYSTEM_ALERT_WINDOW`). Settings,
+  Reminders shows a row "Full screen while using the phone" with **Allow** (opens the system page via
+  `request('overApps')`; `permissions()` returns `overApps`, missing on older APKs, where the row is
+  hidden). With it allowed, `ReminderRingService.ring` opens `ReminderAlarmActivity` directly for a
+  full-screen reminder, so it covers the app in use.
+
+## Medicine reminders (27 Dec 2026)
+- The notification text is "1 tablet · after food" (from the medicine's `doseAmount` and `withFood`), not the old dosage number.
+- `reminders-v1` `medicine.muted`: clock times (HH:MM) that must not ring on this phone, set from the Medicines home ("Ring the phone" off in the time sheet). `buildReminders` skips doses at those times.
+- Changing a time of day on the Medicines home rewrites the medicines' `reminderTimes`; `ReminderSync` re-arms from the new times (its change key includes `doseAmount` and `withFood`).
+

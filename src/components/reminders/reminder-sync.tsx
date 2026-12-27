@@ -84,7 +84,7 @@ export function ReminderSync() {
   const { cuts } = usePowerCuts(available && Boolean(settings?.power.on));
 
   const doses = useMemo(() => items.filter((i) => i.category === 'Medicine').flatMap(slotsFor), [items]);
-  const key = useMemo(() => JSON.stringify({ settings, doses: doses.map((d) => [d.item.id, d.item.name, d.item.dosage, d.item.notes, d.time]), milkDefault, cuts, area, seen }), [settings, doses, milkDefault, cuts, area, seen]);
+  const key = useMemo(() => JSON.stringify({ settings, doses: doses.map((d) => [d.item.id, d.item.name, d.item.dosage, d.item.doseAmount, d.item.withFood, d.item.notes, d.time]), milkDefault, cuts, area, seen }), [settings, doses, milkDefault, cuts, area, seen]);
 
   useEffect(() => {
     if (!available || loading) return;

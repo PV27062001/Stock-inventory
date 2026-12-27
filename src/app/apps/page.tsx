@@ -1,5 +1,6 @@
 'use client';
 
+import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { ArrowRight, Check, ChevronRight, Settings } from 'lucide-react';
 import { withAuth } from '@/components/Auth/with-auth';
@@ -49,11 +50,14 @@ function AppsPage() {
   const status = useTodayStatus();
 
   const firstName = user?.displayName?.split(' ')[0];
-  const hour = new Date().getHours();
-  const hello = hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening';
+  // The phone's clock, read after the first paint: the server renders in UTC, so a greeting worked
+  // out there says "morning" while the phone (India) says "afternoon" and React rejects the page.
+  const [now, setNow] = useState<Date | null>(null);
+  useEffect(() => setNow(new Date()), []);
+  const hour = now?.getHours() ?? -1;
+  const hello = hour < 0 ? 'Hello' : hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening';
   const greeting = `${hello}${firstName ? `, ${firstName}` : ''}`;
-  const now = new Date();
-  const date = `${now.toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'short' })} · ${TA_DAYS[now.getDay()]}`;
+  const date = now ? `${now.toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'short' })} · ${TA_DAYS[now.getDay()]}` : ' ';
   const first = loaded && startPage !== 'apps' ? getModule(startPage) : undefined;
   const others = MODULES.filter((m) => m.id !== first?.id);
   const todo = MODULES.filter((m) => status[m.id]?.tone === 'warn');

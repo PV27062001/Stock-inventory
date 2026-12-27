@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { ChevronRight, Plus, Receipt, Trash2 } from 'lucide-react';
 import { ModuleHeader } from '@/components/ui/module-header';
 import { withAuth } from '@/components/Auth/with-auth';
-import { ErrorNote, IconBadge, ListGroup, LoadingNote, MonthSwitcher, Section, cardClass, pill } from '@/components/apps/shared';
+import { ErrorNote, IconBadge, ListGroup, LoadingNote, MonthSwitcher, Section, cardClass, pill, BiLabel } from '@/components/apps/shared';
 import { useUndo } from '@/components/apps/feedback';
 import { DaySheet, MoneyCalendar } from '@/components/apps/money-calendar';
 import { useAuthUser } from '@/firebase/auth/use-auth-user';
@@ -205,11 +205,11 @@ function MoneyPage() {
             <div className="grid grid-cols-2 gap-3">
               <Link href={`/money/add?type=expense&month=${month}`} className={`${pill('filled', 'lg')} px-3`}>
                 <Plus className="h-5 w-5" aria-hidden />
-                Spent · செலவு
+                <BiLabel en="Spent" ta="செலவு" />
               </Link>
               <Link href={`/money/add?type=income&month=${month}`} className={`${pill('tonal', 'lg')} px-3`}>
                 <Plus className="h-5 w-5" aria-hidden />
-                Came in · வரவு
+                <BiLabel en="Came in" ta="வரவு" />
               </Link>
             </div>
 
@@ -259,7 +259,7 @@ function MoneyPage() {
                 <Link href="/money/bills" className="flex min-h-16 items-center gap-3 px-4 py-3 active:bg-background">
                   <IconBadge icon={Receipt} tone="muted" />
                   <span className="min-w-0 flex-1">
-                    <span className="block font-semibold">Bills · பில்கள்</span>
+                    <span className="block font-semibold"><BiLabel en="Bills" ta="பில்கள்" align="start" /></span>
                     <span className={`block text-sm ${bills.length && totals.unpaidCount ? 'text-warn' : 'text-muted-foreground'}`}>
                       {bills.length === 0
                         ? 'Add your monthly bills (EB, gas, rent…)'

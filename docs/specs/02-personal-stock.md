@@ -36,9 +36,15 @@ expires, and medicine reminders.
 
 ## Rules
 - Follow SPEC §5. Number fields use the number pad.
-- `Medicine` items are also the Medicines app's list (09). `/medicines/add` re-exports this form:
-  on that path it starts on Medicine, is titled "Add medicine", and returns to `/medicines`.
-  Taking a dose in Medicines lowers the item's `quantity` by one.
+- **Barcode from a photo** (27 Dec 2026): under Scan on Add item. Tapping it first asks "Allow access
+  to your photos?" (Not now / Allow); Allow opens the phone's picker (gallery or files, `input
+  type=file accept=image/*`), and `decodeBarcodeFromImage` (barcode-scanner.tsx, ZXing, EAN/UPC,
+  upright then turned a quarter) reads it and continues exactly like a scan. No barcode found → a
+  clear message and the "type the number" field.
+- `Medicine` items are also the Medicines app's list (09). Since 27 Dec 2026 Medicines has its own
+  simple 4-step add/edit (`/medicines/add`, spec 09) instead of re-using this form, which still
+  handles medicines added from Stock. Taking a dose lowers `quantity` by the tablets each time
+  (`doseAmount`: ½, 1 or 2).
 - Routes `/inventory`, `/add-item`, `/add` and `/alerts` belong to Stock (`personal`) in
   `src/modules/module-paths.ts`. After saving on `/add` or tapping an alert, go to `/inventory`,
   not `/` (which now opens the start app).

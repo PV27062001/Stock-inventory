@@ -22,6 +22,12 @@ export interface InventoryItem {
   dosage?: number; // e.g., pills per day
   dailyAlert?: boolean;
   reminderTimes?: string[]; // Format: ["HH:MM", "HH:MM"]
+  /** Times of day ('m' morning, 'a' afternoon, 'e' evening, 'n' night), same order as reminderTimes. */
+  timesOfDay?: string[];
+  /** Tablets each time: 0.5, 1 or 2 (1 when missing). */
+  doseAmount?: number;
+  /** Taken before or after food. */
+  withFood?: 'before' | 'after';
 
   // Common optional field for both
   lowStockThreshold?: number;

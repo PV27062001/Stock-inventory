@@ -9,7 +9,7 @@ import { InventoryItem } from '@/components/ui/inventory-item';
 import { useInventory } from '@/firebase/firestore/use-inventory';
 import { ModuleHeader } from '@/components/ui/module-header';
 import { useUndo } from '@/components/apps/feedback';
-import { Hero, ListGroup, EmptyState, LoadingNote, chip, fieldClass, pill } from '@/components/apps/shared';
+import { Hero, ListGroup, EmptyState, LoadingNote, chip, fieldClass, pill, BiLabel } from '@/components/apps/shared';
 import type { InventoryItem as InventoryItemType } from '@/types';
 
 const CATEGORIES = [
@@ -81,10 +81,10 @@ export default function InventoryPage() {
         >
           <div className="grid grid-cols-2 gap-2">
             <Link href="/alerts" className={pill('filled')}>
-              <List className="h-5 w-5" aria-hidden /> To buy · வாங்க
+              <List className="h-5 w-5" aria-hidden /> <BiLabel en="To buy" ta="வாங்க" />
             </Link>
             <Link href="/add-item" className={pill('tonal')}>
-              <ScanBarcode className="h-5 w-5" aria-hidden /> Scan · ஸ்கேன்
+              <ScanBarcode className="h-5 w-5" aria-hidden /> <BiLabel en="Scan" ta="ஸ்கேன்" />
             </Link>
           </div>
         </Hero>
@@ -141,7 +141,7 @@ export default function InventoryPage() {
             aria-label={t('addItem')}
             className={`${pill('filled', 'lg')} pointer-events-auto`}
           >
-            <Plus className="h-6 w-6" aria-hidden /> Add item · சேர்
+            <Plus className="h-6 w-6" aria-hidden /> <BiLabel en="Add item" ta="சேர்" />
           </Link>
         </div>
       </div>

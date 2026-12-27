@@ -3,68 +3,56 @@
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { Bell, Check, ChevronRight, Clock, Pill, Plus } from 'lucide-react';
+import { Bell, BellOff, Check, ChevronRight, List, Plus } from 'lucide-react';
 import { ModuleHeader } from '@/components/ui/module-header';
-import { HeaderButton } from '@/components/ui/page-header';
 import { withAuth } from '@/components/Auth/with-auth';
-import { EmptyState, ErrorNote, IconBadge, ListGroup, LoadingNote, cardClass, pill } from '@/components/apps/shared';
-import { DoneScreen, useUndo } from '@/components/apps/feedback';
+import { BiLabel, ErrorNote, LoadingNote, useUndo } from '@/components/apps/shared';
+import { DoneScreen } from '@/components/apps/feedback';
+import { Capsule, RoundCheck, TOD_ICON, TimeSheet, capsuleIndex } from '@/components/medicines/parts';
 import { useAuthUser } from '@/firebase/auth/use-auth-user';
 import { useInventory } from '@/firebase/firestore/use-inventory';
 import { getDosesForDay, markDoseTaken, unmarkDose, doseId } from '@/firebase/apps/household';
-import { dayKey, timeLabel } from '@/lib/dates';
+import { dayKey } from '@/lib/dates';
 import { perDay, slotsFor, type Slot } from '@/lib/medicine-doses';
+import { TIMES_OF_DAY, TOD, bucketOf, clockLabel, clocksFrom, doseAmountOf, foodText, tabletWord, timesOfDayOf, type TimeOfDay } from '@/lib/medicine-times';
+import { loadReminderSettings, saveReminderSettings } from '@/lib/reminders';
 import { logger } from '@/lib/logger';
+import type { InventoryItem } from '@/types';
 
-// A medicine needs a refill when this many days of pills or fewer are left.
-const REFILL_DAYS = 5;
-// The next dose is the first not-yet-taken one from this many minutes before its time.
-const DUE_EARLY_MIN = 30;
+/** "Buy soon" shows when a medicine has this many days of tablets or fewer. */
+const BUY_SOON_DAYS = 7;
 
-/** "07:30" or "9:00 am" as [hour, minute]. Same rule as src/lib/reminders.ts, so reminder links match. */
-function parseTime(t: string): [number, number] | null {
-  const m = /^\s*(\d{1,2}):(\d{2})\s*(am|pm)?\s*$/i.exec(t);
-  if (!m) return null;
-  let h = Number(m[1]);
-  const min = Number(m[2]);
-  if (m[3]) {
-    h = h % 12;
-    if (m[3].toLowerCase() === 'pm') h += 12;
-  }
-  return h > 23 || min > 59 ? null : [h, min];
-}
-const pad = (n: number) => String(n).padStart(2, '0');
-/** The HHMM a reminder link uses for this slot ("0800"), or null for "dose n" slots. */
-const hhmmOf = (s: Slot) => {
-  const t = s.time ? parseTime(s.time) : null;
-  return t ? `${pad(t[0])}${pad(t[1])}` : null;
-};
-const minutesOf = (s: Slot) => {
-  const t = s.time ? parseTime(s.time) : null;
-  return t ? t[0] * 60 + t[1] : null;
-};
 const clock = () => new Date().toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' });
 const takenTime = (v: unknown) => {
   const d = (v as { toDate?: () => Date })?.toDate?.();
   return d ? d.toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' }) : '';
 };
-const slotTime = (s: Slot) => {
-  const t = s.time ? parseTime(s.time) : null;
-  return t ? timeLabel(`${pad(t[0])}:${pad(t[1])}`) : 'Any time';
+/** "08:00" → "0800", the slot form the reminder's Taken link uses. */
+const hhmm = (t?: string) => (t ? t.replace(':', '').padStart(4, '0') : null);
+/** The time of day a dose belongs to: from the medicine's times of day, else from its clock time. */
+const todOf = (s: Slot): TimeOfDay | null => {
+  if (!s.time) return null;
+  const tods = timesOfDayOf(s.item);
+  const i = (s.item.reminderTimes ?? []).indexOf(s.time);
+  return s.item.timesOfDay?.length && i >= 0 && tods[i] ? tods[i] : bucketOf(s.time);
 };
 
-/** The dose reminder row reads the phone's reminder settings (set in Settings, Reminders). */
-function useMedicineReminder() {
-  const [on, setOn] = useState(true);
+/** This phone's muted clock times (Ring the phone off), from the reminder settings. */
+function useMuted() {
+  const [muted, setMuted] = useState<string[]>([]);
+  const read = useCallback(() => setMuted(loadReminderSettings().medicine.muted ?? []), []);
   useEffect(() => {
-    try {
-      const m = JSON.parse(localStorage.getItem('reminders-v1') ?? '{}')?.medicine;
-      setOn(m?.on !== false);
-    } catch {
-      /* no saved reminder settings: show the default (on) */
-    }
-  }, []);
-  return on;
+    read();
+    window.addEventListener('reminders-changed', read);
+    return () => window.removeEventListener('reminders-changed', read);
+  }, [read]);
+  const save = (next: string[]) => {
+    const s = loadReminderSettings();
+    saveReminderSettings({ ...s, medicine: { ...s.medicine, muted: next } });
+    window.dispatchEvent(new Event('reminders-changed'));
+    setMuted(next);
+  };
+  return { muted, save };
 }
 
 function MedicinesPage() {
@@ -77,26 +65,21 @@ function MedicinesPage() {
   const [taken, setTaken] = useState<Map<string, string>>(new Map());
   const [dosesLoading, setDosesLoading] = useState(true);
   const [error, setError] = useState('');
-  const [busy, setBusy] = useState<string | null>(null);
-  const [view, setView] = useState<'today' | 'all'>('today');
-  const [now, setNow] = useState(() => new Date());
+  const [busy, setBusy] = useState(false);
   const [done, setDone] = useState<{ title: string; detail?: string } | null>(null);
+  const [sheet, setSheet] = useState<TimeOfDay | null>(null);
   const { show, bar } = useUndo();
-  const remindersOn = useMedicineReminder();
+  const { muted, save: saveMuted } = useMuted();
   const handledLink = useRef(false);
-
-  // Keep "Next dose" current while the screen stays open.
-  useEffect(() => {
-    const t = setInterval(() => setNow(new Date()), 60000);
-    return () => clearInterval(t);
-  }, []);
 
   const medicines = useMemo(
     () => items.filter((i) => i.category === 'Medicine').sort((a, b) => a.name.localeCompare(b.name)),
     [items]
   );
-  const slots = useMemo(() => medicines.flatMap(slotsFor).sort((a, b) => a.sortKey.localeCompare(b.sortKey)), [medicines]);
-  // Undo runs later, so it must read the pill count as it is then, not when the dose was taken.
+  const clocks = useMemo(() => clocksFrom(medicines), [medicines]);
+  const slots = useMemo(() => medicines.flatMap(slotsFor).filter((s) => s.time), [medicines]);
+  const noTime = medicines.filter((m) => !timesOfDayOf(m).length);
+  // Undo runs later, so it must read the tablet count as it is then.
   const medicinesRef = useRef(medicines);
   medicinesRef.current = medicines;
 
@@ -114,304 +97,338 @@ function MedicinesPage() {
       setDosesLoading(false);
     }
   }, [user, today]);
-
   useEffect(() => {
     loadDoses();
   }, [loadDoses]);
 
-  const setLocal = (id: string, time: string | null) =>
+  const setLocal = (ids: string[], time: string | null) =>
     setTaken((prev) => {
       const next = new Map(prev);
-      if (time === null) next.delete(id);
-      else next.set(id, time);
+      for (const id of ids) {
+        if (time === null) next.delete(id);
+        else next.set(id, time);
+      }
       return next;
     });
+  const isTaken = (s: Slot) => taken.has(doseId(today, s.item.id, s.slot));
 
-  /** Take or undo one dose. Taking counts a pill off the stock; undoing puts it back. Returns true when saved. */
-  const setDose = async (s: Slot, take: boolean, offerUndo = true): Promise<boolean> => {
-    if (!user) return false;
-    const id = doseId(today, s.item.id, s.slot);
-    const dose = { itemId: s.item.id, date: today, slot: s.slot };
-    const item = medicinesRef.current.find((m) => m.id === s.item.id) ?? s.item;
-    setBusy(id);
+  /** Take or undo doses. Taking counts the tablets off the stock (½, 1 or 2); undoing puts them back. */
+  const setDoses = async (list: Slot[], take: boolean): Promise<boolean> => {
+    if (!user || !list.length) return false;
+    const ids = list.map((s) => doseId(today, s.item.id, s.slot));
+    setBusy(true);
     setError('');
-    setLocal(id, take ? clock() : null);
+    setLocal(ids, take ? clock() : null);
     try {
-      if (take) {
-        await markDoseTaken(user.uid, dose);
-        await updateItem(item.id, { quantity: Math.max(0, (item.quantity ?? 0) - 1) });
-      } else {
-        await unmarkDose(user.uid, dose);
-        await updateItem(item.id, { quantity: (item.quantity ?? 0) + 1 });
-      }
-      if (offerUndo) {
-        show(`${s.item.name} ${take ? 'taken' : 'not taken'}`, async () => {
-          await setDose(s, !take, false);
-        });
+      for (const s of list) {
+        const item = medicinesRef.current.find((m) => m.id === s.item.id) ?? s.item;
+        const dose = { itemId: s.item.id, date: today, slot: s.slot };
+        const n = doseAmountOf(item);
+        if (take) {
+          await markDoseTaken(user.uid, dose);
+          await updateItem(item.id, { quantity: Math.max(0, (item.quantity ?? 0) - n) });
+        } else {
+          await unmarkDose(user.uid, dose);
+          await updateItem(item.id, { quantity: (item.quantity ?? 0) + n });
+        }
       }
       return true;
     } catch (e) {
       logger.error('Saving dose failed', e);
-      setLocal(id, take ? null : '');
-      setError(`${s.item.name} was not saved. Check the internet connection and tap again.`);
+      setLocal(ids, take ? null : '');
+      setError('That was not saved. Check the internet connection and tap again.');
       return false;
     } finally {
-      setBusy(null);
+      setBusy(false);
     }
   };
 
-  const takeNow = async (s: Slot) => {
+  const toggleOne = async (s: Slot) => {
     if (busy) return;
-    if (await setDose(s, true)) setDone({ title: `${s.item.name} taken`, detail: `${slotTime(s)} · ${clock()}` });
+    const take = !isTaken(s);
+    if (await setDoses([s], take)) {
+      show(`${s.item.name} ${take ? 'taken' : 'not taken'}`, async () => {
+        await setDoses([s], !take);
+      }, take ? 'எடுத்தேன்' : undefined);
+    }
   };
 
-  // Deep link /medicines?taken=<medicineId>&slot=<HHMM> (from the reminder): mark that dose taken today
-  // (once), show the done screen, then go to /medicines.
+  // Deep link /medicines?taken=<medicineId>&slot=<HHMM> (from the reminder): mark that dose taken today.
   const linkId = params?.get('taken');
   const linkSlot = params?.get('slot');
   useEffect(() => {
     if (handledLink.current || !linkId || !user || itemsLoading || dosesLoading) return;
     handledLink.current = true;
-    const s = slots.find((x) => x.item.id === linkId && (hhmmOf(x) === linkSlot || x.slot === linkSlot));
+    const s = slots.find((x) => x.item.id === linkId && (hhmm(x.time) === linkSlot || x.slot === linkSlot));
     (async () => {
       if (s) {
-        const already = taken.has(doseId(today, s.item.id, s.slot));
-        const ok = already || (await setDose(s, true, false));
-        if (ok) setDone({ title: `${s.item.name} taken`, detail: already ? 'Already marked today' : `${slotTime(s)} · ${clock()}` });
+        const already = isTaken(s);
+        const ok = already || (await setDoses([s], true));
+        if (ok) setDone({ title: `${s.item.name} taken`, detail: already ? 'Already marked today' : `${clockLabel(s.time!)} · ${clock()}` });
       }
       router.replace('/medicines');
     })();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [linkId, linkSlot, user, itemsLoading, dosesLoading, slots, taken]);
 
-  const nowMin = now.getHours() * 60 + now.getMinutes();
-  const isTaken = (s: Slot) => taken.has(doseId(today, s.item.id, s.slot));
-  const left = slots.filter((s) => !isTaken(s));
-  // The earliest dose still to take (a missed earlier one stays on top until it is taken).
-  const next = left[0];
-  const nextMin = next ? minutesOf(next) : null;
-  const nextDue = nextMin !== null && nextMin - DUE_EARLY_MIN <= nowMin;
-  const takenCount = slots.length - left.length;
-
-  // Doses grouped by time, in time order.
-  const groups = useMemo(() => {
-    const out: { key: string; title: string; rows: Slot[] }[] = [];
-    for (const s of slots) {
-      const key = hhmmOf(s) ?? 'any';
-      const g = out.find((x) => x.key === key);
-      if (g) g.rows.push(s);
-      else out.push({ key, title: slotTime(s), rows: [s] });
-    }
-    return out;
-  }, [slots]);
-
-  const daysLeft = (m: (typeof medicines)[number]) => Math.floor((m.quantity ?? 0) / perDay(m));
-  const needsRefill = (m: (typeof medicines)[number]) =>
-    daysLeft(m) <= REFILL_DAYS || (m.lowStockThreshold != null && (m.quantity ?? 0) <= m.lowStockThreshold);
-  const refillCount = medicines.filter(needsRefill).length;
-
-  const lowMed = medicines.filter(needsRefill).sort((a, b) => daysLeft(a) - daysLeft(b))[0];
-
-  const reminderRow = (
-    <li>
-      <Link href="/settings/reminders" className="flex min-h-16 items-center gap-3 px-4 py-3 active:bg-background/60">
-        <IconBadge icon={Bell} />
-        <span className="min-w-0 flex-1">
-          <span className="block truncate font-semibold">Dose reminders · {remindersOn ? 'On' : 'Off'}</span>
-          <span className="block text-sm text-muted-foreground">மருந்து நினைவூட்டல்</span>
-        </span>
-        <span className="text-base font-semibold text-primary">Change</span>
-      </Link>
-    </li>
+  // Today's doses grouped by time of day, in order.
+  const groups = useMemo(
+    () =>
+      TIMES_OF_DAY.map((k) => ({ k, rows: slots.filter((s) => todOf(s) === k) })).filter((g) => g.rows.length),
+    [slots]
   );
+  const next = groups.find((g) => g.rows.some((s) => !isTaken(s)));
+  const total = slots.length;
+  const takenCount = slots.filter(isTaken).length;
+
+  const takeAll = async (k: TimeOfDay) => {
+    if (busy) return;
+    const list = (groups.find((g) => g.k === k)?.rows ?? []).filter((s) => !isTaken(s));
+    if (await setDoses(list, true)) {
+      setDone({ title: `${TOD[k].en} tablets taken`, detail: `${TOD[k].ta} · ${clock()}` });
+      show(`${TOD[k].en} tablets taken`, async () => {
+        await setDoses(list, false);
+      }, 'எடுத்தேன்');
+    }
+  };
+
+  const daysLeft = (m: InventoryItem) => Math.floor((m.quantity ?? 0) / perDay(m));
+  const low = medicines.filter((m) => timesOfDayOf(m).length && daysLeft(m) <= BUY_SOON_DAYS).sort((a, b) => daysLeft(a) - daysLeft(b));
+
+  /** Move one time of day to a new clock time for every medicine at that time (and keep today's ticks). */
+  const saveTime = async (k: TimeOfDay, newClock: string, ring: boolean) => {
+    const old = clocks[k];
+    try {
+      for (const m of medicinesRef.current) {
+        const tods = timesOfDayOf(m);
+        if (!tods.includes(k)) continue;
+        const times = tods.map((t) => (t === k ? newClock : m.timesOfDay?.length && m.reminderTimes?.[tods.indexOf(t)] ? m.reminderTimes[tods.indexOf(t)] : clocks[t]));
+        await updateItem(m.id, { timesOfDay: tods, reminderTimes: times, dosage: tods.length, dailyAlert: true });
+        // A dose already ticked today stays ticked under its new time.
+        const oldSlot = m.reminderTimes?.find((t) => todOf({ item: m, slot: t, time: t, sortKey: t }) === k);
+        if (user && oldSlot && oldSlot !== newClock && taken.has(doseId(today, m.id, oldSlot))) {
+          await markDoseTaken(user.uid, { itemId: m.id, date: today, slot: newClock });
+          await unmarkDose(user.uid, { itemId: m.id, date: today, slot: oldSlot });
+        }
+      }
+      saveMuted([...muted.filter((t) => t !== old && t !== newClock), ...(ring ? [] : [newClock])]);
+      await loadDoses();
+      setSheet(null);
+      show(ring ? `${TOD[k].en} reminder at ${clockLabel(newClock)}` : `${TOD[k].en} reminder off`, async () => {
+        await saveTime(k, old, !muted.includes(old));
+      });
+    } catch (e) {
+      logger.error('Changing the reminder time failed', e);
+      setError('The time was not changed. Check the internet connection and try again.');
+    }
+  };
+
+  // Read on the phone after the first paint (the server's date and time zone differ).
+  const [dateLine, setDateLine] = useState('');
+  useEffect(() => setDateLine(new Date().toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long' })), []);
+  const C = 2 * Math.PI * 22;
 
   return (
     <div className="min-h-screen bg-background text-foreground">
-      <ModuleHeader title="Medicines" subtitle="மருந்துகள்" right={<HeaderButton icon={Plus} label="Add" href="/medicines/add" />} />
+      <ModuleHeader title="Medicines" subtitle={dateLine ? `மருந்துகள் · ${dateLine}` : 'மருந்துகள்'} />
+      <DoneScreen open={!!done} title={done?.title ?? ''} detail={done?.detail} onClose={() => setDone(null)} />
 
       {itemsLoading ? (
         <LoadingNote label="Loading medicines…" />
-      ) : medicines.length === 0 ? (
-        <main className="mx-auto max-w-md p-4">
-          <EmptyState
-            icon={Pill}
-            title="No medicines yet"
-            text="Add each medicine once with how many pills you have and when to take them."
-            action={{ label: 'Add medicine', href: '/medicines/add' }}
-          />
-        </main>
-      ) : view === 'all' ? (
-        <main className="mx-auto max-w-md space-y-4 p-4 pb-28 text-lg">
-          <h2 id="all-meds" className="px-1 text-base font-semibold">
-            All medicines · {medicines.length}
-          </h2>
-          {medicines.map((m) => {
-            const d = daysLeft(m);
-            return (
-              <section key={m.id} aria-label={m.name} className={`${cardClass} p-4`}>
-                <div className="flex items-center gap-3">
-                  <IconBadge icon={Pill} />
-                  <span className="min-w-0 flex-1">
-                    <span className="block truncate text-lg font-semibold">{m.name}</span>
-                    <span className="block text-sm text-muted-foreground">
-                      {perDay(m)} a day{m.reminderTimes?.length ? ` · ${m.reminderTimes.map((t) => slotTimeLabel(t)).join(', ')}` : ''}
-                    </span>
-                  </span>
-                  <span className={`shrink-0 rounded-lg bg-background px-2.5 py-1 text-sm font-semibold tabular-nums ${needsRefill(m) ? 'text-warn' : 'text-ok'}`}>
-                    {d} {d === 1 ? 'day' : 'days'} left
-                  </span>
-                </div>
-                <div className="mt-3 flex justify-between text-sm text-muted-foreground">
-                  <span className="tabular-nums">{m.quantity ?? 0} pills left</span>
-                  {needsRefill(m) && <span className="font-medium text-warn">Refill soon · மருந்து வாங்கவும்</span>}
-                </div>
-              </section>
-            );
-          })}
-          <ListGroup>
-            <li>
-              <button type="button" onClick={() => setView('today')} className="flex min-h-16 w-full items-center gap-3 px-4 py-3 text-left active:bg-background/60">
-                <span className="min-w-0 flex-1 font-semibold">Back to today&apos;s doses</span>
-                <ChevronRight className="h-5 w-5 shrink-0 text-muted-foreground" aria-hidden />
-              </button>
-            </li>
-            {reminderRow}
-          </ListGroup>
-        </main>
       ) : (
-        <main className="mx-auto max-w-md space-y-4 p-4 pb-28 text-lg">
+        <main className="mx-auto max-w-md space-y-4 px-4 pb-8 pt-2">
           {error && <ErrorNote message={error} onRetry={loadDoses} />}
 
-          <section aria-label="Next dose" className={`${cardClass} p-5`}>
-            <p className="text-sm font-medium text-muted-foreground">Today · இன்று</p>
-            {dosesLoading ? (
-              <p className="mt-2 text-base text-muted-foreground">Loading…</p>
-            ) : slots.length > 0 ? (
-              <>
-                <p className="mt-1 text-[2.5rem] font-semibold leading-tight tracking-tight tabular-nums">
-                  {takenCount} <span className="text-lg font-medium text-muted-foreground">of {slots.length} taken</span>
-                </p>
+          {medicines.length === 0 ? (
+            <section className="med-card flex flex-col items-center px-6 py-10 text-center">
+              <Capsule index={2} size={72} />
+              <p className="mt-4 text-xl font-semibold">No medicines yet</p>
+              <p className="mt-1 text-base text-muted-foreground">Add each medicine once. The phone then reminds you on time.</p>
+              <p className="text-sm text-muted-foreground">ஒரு முறை சேர்த்தால் போதும்</p>
+              <Link href="/medicines/add" className="med-pri mt-6 flex h-16 w-full items-center justify-center gap-2 rounded-[1.25rem] text-lg font-semibold">
+                <Plus className="h-6 w-6" aria-hidden /> <BiLabel en="Add medicine" ta="சேர்" />
+              </Link>
+            </section>
+          ) : (
+            <>
+              {/* The one thing to do now. */}
+              <section className="med-card p-5">
                 {next ? (
-                  <p className={`mt-1 text-base ${nextDue ? 'text-warn' : 'text-muted-foreground'}`}>
-                    {nextDue ? 'Due now · இப்போது: ' : 'Next: '}
-                    {next.item.name}, {slotTime(next)}
-                    {[next.item.dosage ? ` · ${next.item.dosage} a day` : '', next.item.notes ? ` · ${next.item.notes}` : ''].join('')}
-                  </p>
-                ) : (
-                  <p className="mt-1 text-base text-ok">All done today · அனைத்தும் முடிந்தது</p>
-                )}
-                <div className="mt-4 h-2 overflow-hidden rounded-full bg-background" role="progressbar" aria-valuemin={0} aria-valuemax={slots.length} aria-valuenow={takenCount} aria-label="Doses taken today">
-                  <div className="h-full rounded-full bg-primary" style={{ width: `${(takenCount / slots.length) * 100}%` }} />
-                </div>
-              </>
-            ) : (
-              <p className="mt-2 text-base text-muted-foreground">No doses set. Add reminder times to a medicine.</p>
-            )}
-          </section>
-
-          {lowMed && (
-            <ListGroup>
-              <li>
-                <button type="button" onClick={() => setView('all')} className="flex min-h-16 w-full items-center gap-3 px-4 py-3 text-left active:bg-background/60">
-                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-background text-warn">
-                    <Pill className="h-5 w-5" aria-hidden />
-                  </span>
-                  <span className="min-w-0 flex-1">
-                    <span className="block truncate font-semibold text-warn">
-                      {lowMed.name}: {daysLeft(lowMed)} {daysLeft(lowMed) === 1 ? 'day' : 'days'} left
-                    </span>
-                    <span className="block text-sm text-muted-foreground">
-                      {refillCount > 1 ? `${refillCount} to refill soon · ` : ''}மருந்து வாங்கவும்
-                    </span>
-                  </span>
-                  <ChevronRight className="h-5 w-5 shrink-0 text-muted-foreground" aria-hidden />
-                </button>
-              </li>
-            </ListGroup>
-          )}
-
-          {groups.map((g) => {
-            const allDone = g.rows.every((s) => isTaken(s));
-            const isDue = !allDone && nextDue && next !== undefined && g.rows.includes(next);
-            return (
-              <section key={g.key} aria-label={g.title} className={`${cardClass} p-4 ${allDone ? 'opacity-70' : ''}`}>
-                <div className="flex items-center gap-3">
-                  <IconBadge icon={allDone ? Check : Clock} tone={allDone ? 'good' : isDue ? 'tint' : 'muted'} />
-                  <span className="min-w-0 flex-1">
-                    <span className="block truncate text-lg font-semibold">{g.title}</span>
-                  </span>
-                  <span className={`shrink-0 rounded-lg bg-background px-2.5 py-1 text-sm font-semibold ${allDone ? 'text-ok' : isDue ? 'text-warn' : 'text-muted-foreground'}`}>
-                    {allDone ? 'Taken' : isDue ? 'Due now' : 'Later'}
-                  </span>
-                </div>
-                <div className="mt-3 divide-y divide-border rounded-2xl bg-background">
-                  {g.rows.map((s) => {
-                    const id = doseId(today, s.item.id, s.slot);
-                    const at = taken.get(id);
-                    const isDone = taken.has(id);
-                    return (
-                      <div key={id} className="flex min-h-16 items-center gap-3 px-4 py-3">
-                        <span className="min-w-0 flex-1">
-                          <span className="block truncate font-semibold">{s.item.name}</span>
-                          <span className={`block text-sm ${isDone ? 'text-ok' : 'text-muted-foreground'}`}>
-                            {isDone ? `Taken${at ? ` · ${at}` : ''}` : s.item.notes || `${s.item.quantity ?? 0} pills left`}
-                          </span>
-                        </span>
-                        {isDone ? (
-                          <button type="button" disabled={busy === id} onClick={() => setDose(s, false)} className={`${pill('outline')} shrink-0 px-4 text-muted-foreground`}>
-                            Not taken?
-                          </button>
-                        ) : (
-                          <button
-                            type="button"
-                            disabled={busy === id}
-                            onClick={() => takeNow(s)}
-                            className={`${pill(isDue && s === next ? 'filled' : 'tonal')} min-w-24 shrink-0 px-4`}
-                          >
-                            <Check className="h-5 w-5" aria-hidden />
-                            Taken
-                          </button>
-                        )}
+                  <>
+                    <div className="flex items-center gap-4">
+                      <div className="min-w-0 flex-1">
+                        <p className="flex items-center gap-1.5 text-sm font-semibold text-primary">
+                          {(() => {
+                            const I = TOD_ICON[next.k];
+                            return <I className="h-4 w-4" aria-hidden />;
+                          })()}
+                          Next · {TOD[next.k].ta}
+                        </p>
+                        <p className="mt-2 text-[2.5rem] font-bold leading-none tracking-tight tabular-nums">{clockLabel(clocks[next.k])}</p>
+                        <p className="mt-1.5 text-base text-muted-foreground">
+                          {TOD[next.k].en} · {next.rows.filter((s) => !isTaken(s)).length} to take
+                        </p>
                       </div>
-                    );
-                  })}
-                </div>
+                      {total > 0 && (
+                        <svg width="68" height="68" viewBox="0 0 56 56" role="img" aria-label={`${takenCount} of ${total} taken today`}>
+                          <circle cx="28" cy="28" r="22" fill="none" className="stroke-border" strokeWidth="6" />
+                          <circle
+                            cx="28" cy="28" r="22" fill="none" className="med-ring-arc stroke-primary" strokeWidth="6" strokeLinecap="round"
+                            strokeDasharray={C} strokeDashoffset={C * (1 - takenCount / total)} transform="rotate(-90 28 28)"
+                          />
+                          <text x="28" y="32" textAnchor="middle" fontSize="13" fontWeight="700" className="fill-foreground">
+                            {takenCount}/{total}
+                          </text>
+                        </svg>
+                      )}
+                    </div>
+                    <div className="mt-4 flex">
+                      {next.rows
+                        .filter((s) => !isTaken(s))
+                        .map((s, i) => (
+                          <span key={s.item.id + s.slot} className="rounded-[13px] ring-[3px] ring-card" style={{ marginLeft: i ? -6 : 0 }}>
+                            <Capsule index={capsuleIndex(s.item.id)} size={40} />
+                          </span>
+                        ))}
+                    </div>
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={() => takeAll(next.k)}
+                      className="med-pri mt-5 flex h-16 w-full items-center justify-center gap-2 rounded-[1.25rem] text-lg font-semibold transition-transform active:scale-[0.98] disabled:opacity-60"
+                    >
+                      <Check className="h-6 w-6" aria-hidden /> <BiLabel en="I took them" ta="எடுத்தேன்" />
+                    </button>
+                  </>
+                ) : (
+                  <>
+                    <p className="flex items-center gap-1.5 text-sm font-semibold text-ok">
+                      <Check className="h-4 w-4" aria-hidden /> All done
+                    </p>
+                    <p className="mt-2 text-[2rem] font-bold leading-tight tracking-tight">
+                      {total ? 'Every tablet taken today' : 'Choose when to take them'}
+                    </p>
+                    <p className="mt-1 text-base text-muted-foreground">{total ? 'இன்று எல்லாம் எடுத்தாச்சு' : 'கீழே நேரம் தேர்வு செய்யுங்கள்'}</p>
+                  </>
+                )}
               </section>
-            );
-          })}
 
-          <ListGroup>
-            <li>
-              <button type="button" onClick={() => setView('all')} className="flex min-h-16 w-full items-center gap-3 px-4 py-3 text-left active:bg-background/60">
-                <IconBadge icon={Pill} />
-                <span className="min-w-0 flex-1">
-                  <span className="block font-semibold">All medicines · {medicines.length}</span>
-                  <span className={`block text-sm ${refillCount ? 'text-warn' : 'text-muted-foreground'}`}>
-                    {refillCount ? `${refillCount} to refill soon` : 'Pills and days left · எல்லா மருந்துகள்'}
+              {/* The day, by time of day; the bell changes that time's reminder. */}
+              {groups.map((g) => {
+                const off = muted.includes(clocks[g.k]);
+                return (
+                  <section key={g.k} className="space-y-2">
+                    <div className="flex items-center justify-between gap-2 px-1.5 pt-1">
+                      <h2 className="text-xl font-bold tracking-tight">
+                        {TOD[g.k].en} <span className="text-sm font-medium text-muted-foreground">{TOD[g.k].ta}</span>
+                      </h2>
+                      <button
+                        type="button"
+                        onClick={() => setSheet(g.k)}
+                        aria-label={`Change the ${TOD[g.k].en.toLowerCase()} reminder time`}
+                        className={`med-card flex h-11 items-center gap-1.5 rounded-full pl-2.5 pr-2 text-base font-semibold active:scale-[0.96] ${off ? 'text-muted-foreground' : 'text-primary'}`}
+                      >
+                        {off ? <BellOff className="h-[18px] w-[18px]" aria-hidden /> : <Bell className="h-[18px] w-[18px]" aria-hidden />}
+                        {off ? `Off · ${clockLabel(clocks[g.k])}` : clockLabel(clocks[g.k])}
+                        <ChevronRight className="h-4 w-4" aria-hidden />
+                      </button>
+                    </div>
+                    <ul className="med-card divide-y divide-border overflow-hidden">
+                      {g.rows.map((s) => {
+                        const t = taken.get(doseId(today, s.item.id, s.slot));
+                        const on = t !== undefined;
+                        return (
+                          <li key={s.item.id + s.slot}>
+                            <button
+                              type="button"
+                              disabled={busy}
+                              onClick={() => toggleOne(s)}
+                              aria-pressed={on}
+                              className="flex min-h-[4.5rem] w-full items-center gap-3.5 px-4 py-3 text-left"
+                            >
+                              <Capsule index={capsuleIndex(s.item.id)} />
+                              <span className="min-w-0 flex-1">
+                                <span className={`block truncate text-[17px] font-semibold ${on ? 'text-muted-foreground' : ''}`}>{s.item.name}</span>
+                                <span className="block truncate text-sm text-muted-foreground">
+                                  {[tabletWord(doseAmountOf(s.item)), foodText(s.item.withFood)].filter(Boolean).join(' · ')}
+                                </span>
+                                {on && <span className="block text-[13px] font-semibold text-ok">Taken {t}</span>}
+                              </span>
+                              <RoundCheck on={on} />
+                            </button>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  </section>
+                );
+              })}
+
+              {/* Medicines saved without a time (older entries): ask once. */}
+              {noTime.length > 0 && (
+                <ul className="med-card divide-y divide-border overflow-hidden">
+                  {noTime.map((m) => (
+                    <li key={m.id}>
+                      <Link href={`/medicines/add?id=${m.id}&step=when`} className="flex min-h-[4.5rem] items-center gap-3.5 px-4 py-3">
+                        <Capsule index={capsuleIndex(m.id)} />
+                        <span className="min-w-0 flex-1">
+                          <span className="block truncate text-[17px] font-semibold">{m.name}</span>
+                          <span className="block text-sm font-semibold text-primary">Choose when to take it · நேரம் தேர்வு</span>
+                        </span>
+                        <ChevronRight className="h-5 w-5 text-muted-foreground" aria-hidden />
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              )}
+
+              {low.length > 0 && (
+                <Link href="/medicines/list" className="med-card flex items-center gap-3 px-4 py-3.5">
+                  <span className="h-2.5 w-2.5 shrink-0 rounded-full bg-warn ring-4 ring-warn/15" aria-hidden />
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-base font-semibold">Buy soon · {low.map((m) => m.name.split(' ')[0]).join(', ')}</span>
+                    <span className="block text-sm text-muted-foreground">
+                      {low[0].name.split(' ')[0]} lasts {daysLeft(low[0])} more day{daysLeft(low[0]) === 1 ? '' : 's'} · வாங்க வேண்டும்
+                    </span>
                   </span>
-                </span>
-                <ChevronRight className="h-5 w-5 shrink-0 text-muted-foreground" aria-hidden />
-              </button>
-            </li>
-            {reminderRow}
-          </ListGroup>
+                  <ChevronRight className="h-5 w-5 text-muted-foreground" aria-hidden />
+                </Link>
+              )}
+
+              <div className="grid grid-cols-2 gap-2.5">
+                <Link href="/medicines/list" className="med-card flex h-24 flex-col justify-center gap-1.5 px-4 active:scale-[0.97]">
+                  <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-tint text-tint-foreground">
+                    <List className="h-5 w-5" aria-hidden />
+                  </span>
+                  <span className="text-base font-semibold leading-tight">My medicines</span>
+                  <span className="text-xs text-muted-foreground">என் மருந்துகள்</span>
+                </Link>
+                <Link href="/medicines/add" className="med-pri flex h-24 flex-col justify-center gap-1.5 rounded-[1.375rem] px-4 active:scale-[0.97]">
+                  <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-white/20">
+                    <Plus className="h-5 w-5" aria-hidden />
+                  </span>
+                  <span className="text-base font-semibold leading-tight">Add medicine</span>
+                  <span className="text-xs opacity-85">மருந்து சேர்</span>
+                </Link>
+              </div>
+            </>
+          )}
         </main>
       )}
 
-      <DoneScreen open={done !== null} title={done?.title ?? ''} detail={done?.detail} onClose={() => setDone(null)} />
+      <TimeSheet
+        tod={sheet}
+        clock={sheet ? clocks[sheet] : '08:00'}
+        ring={sheet ? !muted.includes(clocks[sheet]) : true}
+        onClose={() => setSheet(null)}
+        onSave={(c, r) => (sheet ? saveTime(sheet, c, r) : undefined)}
+      />
       {bar}
     </div>
   );
 }
 
-/** "9:00 am" from a stored reminder time; falls back to the text as typed. */
-function slotTimeLabel(t: string) {
-  const p = parseTime(t);
-  return p ? timeLabel(`${pad(p[0])}:${pad(p[1])}`) : t;
-}
-
 function MedicinesPageWithLink() {
-  // useSearchParams needs a Suspense boundary.
   return (
     <Suspense fallback={<LoadingNote label="Loading medicines…" />}>
       <MedicinesPage />

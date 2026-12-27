@@ -9,7 +9,7 @@ import { Button } from '@/components/ui/button';
 import { Switch } from '@/components/ui/switch';
 import { Label } from '@/components/ui/label';
 import { Input } from '@/components/ui/input';
-import { Moon, User, LogOut, ChevronRight, Plus, Mail, Bell, Check, LayoutGrid, AlarmClock } from 'lucide-react';
+import { Moon, User, LogOut, ChevronRight, Plus, Mail, Bell, Check, LayoutGrid, AlarmClock, ShieldCheck } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { useUser } from '@/firebase';
@@ -187,6 +187,15 @@ function SettingsPage() {
               <ChevronRight className="h-5 w-5 shrink-0 text-muted-foreground" aria-hidden />
             </Link>
 
+            <Link href="/setup" className="flex min-h-16 items-center gap-3 px-4 py-3 active:bg-secondary">
+              <IconBadge icon={ShieldCheck} tone="muted" />
+              <span className="min-w-0 flex-1">
+                <span className="block text-base font-semibold">Phone permissions</span>
+                <span className="block text-sm text-muted-foreground">அனுமதிகள் · notifications, camera, alarms</span>
+              </span>
+              <ChevronRight className="h-5 w-5 shrink-0 text-muted-foreground" aria-hidden />
+            </Link>
+
             <div className="flex min-h-16 items-center gap-3 px-4 py-3">
               <IconBadge icon={Bell} tone="muted" />
               <span className="min-w-0 flex-1">
@@ -215,7 +224,7 @@ function SettingsPage() {
         </button>
 
         <div className="pb-6 text-center text-muted-foreground">
-          <p className="text-base font-semibold">Sri Amman v1.0.0</p>
+          <p className="text-base font-semibold">Veedu · by Sri Amman</p>
         </div>
       </main>
     </>

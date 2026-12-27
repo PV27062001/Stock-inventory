@@ -7,7 +7,7 @@ const LIVE_URL = 'https://amman-samiyana-kadai.vercel.app';
 
 const config: CapacitorConfig = {
   appId: 'in.sriamman.app',
-  appName: 'Sri Amman',
+  appName: 'Veedu',
   // Shown only if the live site cannot be loaded (see native-shell/index.html).
   webDir: 'native-shell',
   server: {

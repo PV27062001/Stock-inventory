@@ -158,3 +158,53 @@ export function BarcodeScanner({ onDetected, onClose, notice }: { onDetected: (c
     </div>
   );
 }
+
+/**
+ * Reads a product barcode (EAN/UPC) from a photo picked from the gallery or files. Big photos are
+ * scaled down; it tries the photo upright, then turned a quarter (a strip photographed sideways).
+ * Returns the barcode text, or null when none is found.
+ */
+export async function decodeBarcodeFromImage(file: File): Promise<string | null> {
+  const url = URL.createObjectURL(file);
+  try {
+    const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+      const i = new Image();
+      i.onload = () => resolve(i);
+      i.onerror = () => reject(new Error('not an image'));
+      i.src = url;
+    });
+    const { BarcodeFormat, BinaryBitmap, DecodeHintType, HTMLCanvasElementLuminanceSource, HybridBinarizer, MultiFormatReader } = await import('@zxing/library');
+    const reader = new MultiFormatReader();
+    reader.setHints(new Map<number, unknown>([
+      [DecodeHintType.POSSIBLE_FORMATS, [BarcodeFormat.EAN_13, BarcodeFormat.EAN_8, BarcodeFormat.UPC_A, BarcodeFormat.UPC_E]],
+      [DecodeHintType.TRY_HARDER, true],
+    ]));
+    const canvas = document.createElement('canvas');
+    const ctx = canvas.getContext('2d', { willReadFrequently: true });
+    if (!ctx) return null;
+    const scale = Math.min(1, 1600 / Math.max(img.naturalWidth, img.naturalHeight));
+    const w = Math.round(img.naturalWidth * scale);
+    const h = Math.round(img.naturalHeight * scale);
+    for (const turn of [false, true]) {
+      canvas.width = turn ? h : w;
+      canvas.height = turn ? w : h;
+      ctx.save();
+      if (turn) {
+        ctx.translate(canvas.width, 0);
+        ctx.rotate(Math.PI / 2);
+      }
+      ctx.drawImage(img, 0, 0, w, h);
+      ctx.restore();
+      try {
+        return reader.decode(new BinaryBitmap(new HybridBinarizer(new HTMLCanvasElementLuminanceSource(canvas)))).getText();
+      } catch {
+        /* nothing found this way round */
+      }
+    }
+    return null;
+  } catch {
+    return null;
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+}

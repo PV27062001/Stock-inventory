@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import { Check, Loader2, Minus, Pencil, Plus, Trash2 } from 'lucide-react';
-import { BottomSheet, Bi, IconBadge, Keypad, pill } from '@/components/apps/shared';
+import { BottomSheet, Bi, BiLabel, IconBadge, Keypad, pill } from '@/components/apps/shared';
 import type { MoneyEntry } from '@/firebase/apps/household';
 import { dayLabel, daysInMonth, monthStart, rupees } from '@/lib/dates';
 import { moneyLabel } from '@/lib/household-labels';
@@ -120,7 +120,7 @@ export function DaySheet({
           <Keypad value={text} onChange={setText} unit="₹" decimal={false} />
           <div className="grid grid-cols-2 gap-2">
             <button type="button" onClick={() => setEditing(null)} className={pill('outline', 'lg')}>
-              Back · பின்
+              <BiLabel en="Back" ta="பின்" />
             </button>
             <button
               type="button"

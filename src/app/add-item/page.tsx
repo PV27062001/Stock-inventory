@@ -11,14 +11,14 @@ import { useFileUpload } from '@/firebase/storage/use-file-upload';
 import { useAuthUser } from '@/firebase/auth/use-auth-user';
 import { PageHeader } from '@/components/ui/page-header';
 import { LoadingOverlay } from '@/components/app/loading-overlay';
-import { BarcodeScanner } from '@/components/app/barcode-scanner';
+import { BarcodeScanner, decodeBarcodeFromImage } from '@/components/app/barcode-scanner';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import { Timestamp } from 'firebase/firestore';
-import { Pill, Utensils, Clock, ScanBarcode, Loader2, ChevronDown, ChevronRight } from 'lucide-react';
+import { Pill, Utensils, Clock, ScanBarcode, Loader2, ChevronDown, ChevronRight, ImageIcon } from 'lucide-react';
 import { Unit } from '@/types';
 import { BrandLoader } from '@/components/app/brand-loader';
 import { searchGroceries } from '@/lib/grocery-list';
@@ -70,6 +70,10 @@ function AddItemContent() {
   const [typedCode, setTypedCode] = useState('');
   const [scanNote, setScanNote] = useState('');
   const [scannerNotice, setScannerNotice] = useState('');
+  // Barcode from a photo: ask first ("Allow photos"), then open the phone's picker.
+  const [askPhotos, setAskPhotos] = useState(false);
+  const [readingPhoto, setReadingPhoto] = useState(false);
+  const photoInputRef = useRef<HTMLInputElement>(null);
   const [showMore, setShowMore] = useState(false);
   const [fileInputKey, setFileInputKey] = useState(0);
 
@@ -149,6 +153,19 @@ function AddItemContent() {
     else if (result?.error) {
       setShowTypedCode(true);
       setScanNote(`Scanner problem: ${result.error}. Type the number under the barcode instead.`);
+    }
+  };
+
+  const readBarcodePhoto = async (file: File | undefined) => {
+    if (!file) return;
+    setReadingPhoto(true);
+    setScanNote('');
+    const code = await decodeBarcodeFromImage(file);
+    setReadingPhoto(false);
+    if (code) handleScanned(code);
+    else {
+      setShowTypedCode(true);
+      setScanNote('No barcode found in that photo. Try a sharper, straight photo of the lines, or type the number under it.');
     }
   };
 
@@ -332,6 +349,46 @@ function AddItemContent() {
                     </span>
                     <ChevronRight className="h-5 w-5 shrink-0" aria-hidden />
                   </button>
+                  {askPhotos ? (
+                    <div className="rounded-3xl bg-card p-4">
+                      <p className="text-base font-semibold">Allow access to your photos?</p>
+                      <p className="text-sm text-muted-foreground">Veedu opens your gallery or files so you can pick a photo of the barcode. Nothing else is read. · படத்தைத் தேர்வு செய்ய அனுமதி</p>
+                      <div className="mt-3 flex gap-2">
+                        <Button type="button" variant="outline" onClick={() => setAskPhotos(false)} className="h-12 flex-1 rounded-full border-border text-base font-semibold">Not now</Button>
+                        <Button
+                          type="button"
+                          onClick={() => {
+                            setAskPhotos(false);
+                            photoInputRef.current?.click();
+                          }}
+                          className="h-12 flex-1 rounded-full text-base font-semibold"
+                        >
+                          Allow
+                        </Button>
+                      </div>
+                    </div>
+                  ) : (
+                    <button
+                      type="button"
+                      disabled={readingPhoto || isLookingUp}
+                      onClick={() => setAskPhotos(true)}
+                      className="flex min-h-12 w-full items-center justify-center gap-2 rounded-full bg-card text-base font-semibold disabled:opacity-60"
+                    >
+                      {readingPhoto ? <Loader2 className="h-5 w-5 animate-spin" aria-hidden /> : <ImageIcon className="h-5 w-5" aria-hidden />}
+                      {readingPhoto ? 'Reading the photo…' : 'Barcode from a photo'}
+                      <span className="text-xs font-medium text-muted-foreground">படத்திலிருந்து</span>
+                    </button>
+                  )}
+                  <input
+                    ref={photoInputRef}
+                    type="file"
+                    accept="image/*"
+                    className="hidden"
+                    onChange={(e) => {
+                      readBarcodePhoto(e.target.files?.[0]);
+                      e.target.value = '';
+                    }}
+                  />
                   {showTypedCode ? (
                     <div className="flex gap-2">
                       <Input

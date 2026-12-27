@@ -233,7 +233,7 @@ final class ReminderScheduler {
 
         String text = item.body.isEmpty() ? item.title : item.body;
         NotificationCompat.Builder b = new NotificationCompat.Builder(context, channel)
-                .setSmallIcon(android.R.drawable.ic_popup_reminder)
+                .setSmallIcon(R.drawable.ic_stat_veedu)
                 .setContentTitle(item.title)
                 .setContentText(text)
                 .setStyle(new NotificationCompat.BigTextStyle().bigText(text))

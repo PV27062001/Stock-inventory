@@ -157,6 +157,7 @@ Android phone ── Capacitor shell (APK) ──loads──▶ live site on Ver
 - Inside these apps `--primary` is the app's own colour (lighter in dark mode, with dark ink
   `--primary-foreground`, because white on the lighter colours is under 4.5:1). The blue screens
   (Stock, Settings, the launcher, sign-in) do the same in dark mode.
+- Medicines is the first app in the softer "premium" variant (owner's choice, 27 Dec 2026): a soft grey page with white `med-card` cards and a gentle shadow, gradient `med-pri` main button, capsule icons, round ticks (spec 09). It may be rolled out to the other apps later.
 - shadcn primitives in `src/components/ui/*` are shared with the Ledger: restyle them at the call
   site with `className`, never in the primitive.
 
@@ -173,9 +174,11 @@ Android phone ── Capacitor shell (APK) ──loads──▶ live site on Ver
     tabs must never change the header's size. There is no Ledger/Personal switch any more;
     switching apps goes through Apps.
   - **The launcher** uses `PageHeader nav="none" settings`.
-  - **Every other screen** uses `PageHeader` (`src/components/ui/page-header.tsx`). Row 1 has
-    **Back** at the top-left and the screen's own buttons at the right. Row 2 is the title, so long
-    names and several buttons always fit. Filter chips go inside it as `children`. The
+  - **Every other screen** uses `PageHeader` (`src/components/ui/page-header.tsx`). Row 1 holds ONLY
+    the way out (**Back** or **Apps**) and **Settings**, so it fits at 320px whatever the screen adds.
+    Row 2 is the title with the screen's own buttons (Setup, Add, Edit, Delete, Print, Share) at its
+    right; when they don't fit beside the title they wrap onto their own line (the title keeps at
+    least ~7rem). Filter chips go inside it as `children`. The
     whole header is sticky, so Back never scrolls away. The title has the Tamil subtitle under it;
     `ModuleHeader` adds the app's icon in a tint circle. Only in the Ledger does `header.sticky`
     re-point the theme tokens so everything inside renders white on the green bar.
@@ -201,12 +204,41 @@ Android phone ── Capacitor shell (APK) ──loads──▶ live site on Ver
     and nowhere else.
     Logout lives inside Settings, not in a menu.
 
+### Phone size and two languages (27 Dec 2026)
+- Phones (below 480px wide) render about 6% smaller (`html` font-size 15px; tablets keep 16px), at
+  the owner's request ("zoomed in on the phone"). `text-xs` stays 12px and `h-11`/`min-h-11`/`w-11`
+  stay 44px there, so text and targets never drop under the minimums.
+- Tappable labels in two languages use `BiLabel` (shared.tsx): the English word with the Tamil
+  smaller directly under it, never "English · Tamil" on one line (it broke badly at 320px). Plain
+  text lines (subtitles, status) may still use "·".
+- Every screen is measured at 320, 360 and 412px (light and dark) before a change is reported done.
+
+### Brand (27 Dec 2026)
+- The app is **Veedu · வீடு** ("home"), "by Sri Amman". The shop's own name, Sri Amman Samayal
+  Pathirakadai, stays on the Ledger and printed bills. The Android package stays `in.sriamman.app`.
+- Logo "Lit window" (owner's choice, option A of `claude-workspace/SimpleStock/veedu-logo-options.html`):
+  a white house on an indigo tile (#2C3C7E → #16204A); its four windows are the apps, one lit amber
+  (#FFB648). One master drawing; every icon file is rendered from it by
+  `claude-workspace/SimpleStock/build-v3/make-icons.mjs` (Android mipmaps incl. round and
+  monochrome, Android 12 splash icon, notification icon, old-phone splash, web icons, favicon).
+- `src/components/app/veedu-mark.tsx` draws the logo in SVG + CSS (`vd-` classes in globals.css):
+  `VeeduMark` (`intro` | `loop` | `static`), `VeeduWordmark`, and `VeeduIntro`, the opening screen
+  (white, dark in dark mode): once per app launch (sessionStorage `veedu-intro-v1`), about 2.7 s,
+  tap to skip. The house builds itself: the tile opens, the walls rise, the roof drops with
+  gravity, the windows fly in from the four corners, one window flickers on, a shine sweeps, the
+  letters rise. `BrandLoader` and `DataLoader` show the `loop` mark (the light hops window to window).
+- Motion (globals.css "Motion"): screens fade in and their blocks rise 10 px (`src/app/template.tsx`;
+  the wrapper animates opacity only, so sticky headers and fixed bars never move); the bottom-nav
+  pill grows from the icon; sheets and the Undo snackbar spring up; buttons press to 0.96; the
+  `DoneScreen` tick springs in, draws itself, ripples two rings and a burst of dots, with a 30 ms
+  buzz. Everything stops for "reduce motion" (the logo shows finished).
+
 ### Starting the app
 - The APK (1.6+) keeps its splash up until the page has painted its first screen
   (`SystemBarsSync` calls `setNativePageReady()`), at most 8 s, so the empty WebView (black) never
   shows. Until a page has painted, the WebView shows the page colour from the last visit.
 - A screen that is waiting (sign-in check, redirect to login, loading) shows `BrandLoader`, never a
-  blank page.
+  blank page. After the native splash, `VeeduIntro` plays once per launch over whatever is loading.
 
 ### Bottom of every screen
 - The phone's navigation-bar colour is read only from `#app-bottom-nav`. A page's own fixed

@@ -104,26 +104,31 @@ export function PageHeader({
   return (
     <header className={`sticky top-0 z-20 bg-[hsl(var(--app-bar))] px-4 pb-3 pt-2 text-foreground ${className}`}>
       <div className="mx-auto max-w-md">
-        <div className="flex min-h-12 items-center gap-2">
-          {nav === 'back' && <BackButton href={backHref} />}
-          {nav === 'apps' && <AppsButton />}
-          {(actions || settings) && (
-            <div className="ml-auto flex items-center gap-2">
-              {actions}
-              {settings && <SettingsButton />}
-            </div>
-          )}
-        </div>
-        <div className="mt-3 flex min-w-0 items-center gap-3">
+        {/* Row 1 holds only the way out and Settings, so it fits at 320px whatever the screen adds. */}
+        {(nav !== 'none' || settings) && (
+          <div className="flex min-h-12 items-center gap-2">
+            {nav === 'back' && <BackButton href={backHref} />}
+            {nav === 'apps' && <AppsButton />}
+            {settings && (
+              <div className="ml-auto">
+                <SettingsButton />
+              </div>
+            )}
+          </div>
+        )}
+        {/* Row 2: the title (truncates) and, on the right, the screen's own buttons (Setup, Add, Edit…).
+            When they don't fit beside the title, the buttons wrap onto their own line. */}
+        <div className={`flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2 ${nav !== 'none' || settings ? 'mt-3' : ''}`}>
           {Icon && (
             <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-tint text-tint-foreground">
               <Icon className="h-6 w-6" aria-hidden />
             </span>
           )}
-          <div className="min-w-0">
+          <div className="min-w-[7rem] flex-1">
             <h1 className="truncate text-[1.75rem] font-semibold leading-tight tracking-tight">{title}</h1>
             {subtitle && <p className="truncate text-sm font-medium text-muted-foreground">{subtitle}</p>}
           </div>
+          {actions && <div className="ml-auto flex shrink-0 items-center gap-2">{actions}</div>}
         </div>
         {children && <div className="mt-3">{children}</div>}
       </div>

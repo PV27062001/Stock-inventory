@@ -34,7 +34,7 @@ export function NotificationWatcher() {
     }
 
     const names = low.slice(0, 3).map((i) => i.name).join(', ');
-    showNotification('Sri Amman — Low stock', {
+    showNotification('Veedu — Low stock', {
       body: `${low.length} item${low.length > 1 ? 's' : ''} running low: ${names}`,
       icon: '/icon.svg',
       badge: '/icon.svg',

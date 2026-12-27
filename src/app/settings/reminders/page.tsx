@@ -88,10 +88,12 @@ const CARDS: Card[] = [
   },
 ];
 
-const PERMS: { key: keyof ReminderPermissions; en: string; ta: string }[] = [
+const PERMS: { key: keyof ReminderPermissions; en: string; ta: string; hint?: string }[] = [
   { key: 'notifications', en: 'Notifications', ta: 'அறிவிப்புகள்' },
   { key: 'exactAlarm', en: 'Exact time', ta: 'சரியான நேரம்' },
   { key: 'fullScreen', en: 'Full screen', ta: 'முழுத்திரை' },
+  // Without this Android shows full-screen reminders as a pop-up while the phone is unlocked and in use.
+  { key: 'overApps', en: 'Full screen while using the phone', ta: 'போன் பயன்படுத்தும் போதும் முழுத்திரை', hint: 'Otherwise a pop-up appears when the phone is in use' },
 ];
 
 const label = 'text-sm font-medium text-muted-foreground';
@@ -187,7 +189,7 @@ function RemindersPage() {
       <main className="mx-auto max-w-2xl space-y-5 px-4 py-5">
         {available === false && (
           <div className="rounded-3xl bg-card p-5">
-            <p className="font-medium text-foreground">Reminders need the Sri Amman app 1.7 on the phone</p>
+            <p className="font-medium text-foreground">Reminders need the Veedu app 1.7 or newer on the phone</p>
             <p className="mt-1 text-base text-muted-foreground">நினைவூட்டல்களுக்கு போனில் ஸ்ரீ அம்மன் செயலி 1.7 தேவை</p>
             <p className="mt-2 text-sm text-muted-foreground">You can still set your choices here. They are used once the app is updated.</p>
           </div>
@@ -265,11 +267,12 @@ function RemindersPage() {
         <section>
           <p className={`px-1 pb-2 ${label}`}>Permissions · அனுமதிகள்</p>
           <div className="divide-y divide-border overflow-hidden rounded-3xl bg-card">
-            {PERMS.map((p) => (
+            {PERMS.filter((p) => p.key !== 'overApps' || typeof perms?.overApps === 'boolean' || !available).map((p) => (
               <div key={p.en} className="flex min-h-16 items-center justify-between gap-3 px-4 py-3">
                 <div className="min-w-0 leading-tight">
                   <p className="text-base text-foreground">{p.en}</p>
                   <p className="text-sm text-muted-foreground">{p.ta}</p>
+                  {p.hint && !perms?.[p.key] && <p className="mt-0.5 text-xs text-muted-foreground">{p.hint}</p>}
                 </div>
                 {!available ? (
                   <span className="text-sm text-muted-foreground">App only</span>

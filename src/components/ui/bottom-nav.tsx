@@ -25,8 +25,9 @@ export function BottomNav() {
           return (
             <Link key={item.href} href={item.href} className="flex flex-1 flex-col items-center justify-center gap-1 text-muted-foreground transition-colors hover:text-foreground">
               {/* Active indicator: the app's soft tint behind the icon. */}
-              <span className={`flex h-8 w-16 items-center justify-center rounded-full transition-colors ${isActive ? 'bg-tint text-tint-foreground' : ''}`}>
-                <item.icon className="w-6 h-6" />
+              <span className="relative flex h-8 w-16 items-center justify-center rounded-full">
+                {isActive && <span className="nav-pill absolute inset-0 rounded-full bg-tint" aria-hidden />}
+                <item.icon className={`relative h-6 w-6 ${isActive ? 'text-tint-foreground' : ''}`} />
               </span>
               <span className={`text-xs font-semibold ${isActive ? 'text-foreground' : ''}`}>
                 {item.label}
