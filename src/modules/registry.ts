@@ -1,4 +1,4 @@
-import { BookCheck, BookOpen, CalendarDays, Milk, Package2, Pill, Receipt, Users, Wallet, Warehouse, type LucideIcon } from 'lucide-react';
+import { BookCheck, BookOpen, CalendarDays, Gem, Milk, Package2, Pill, Receipt, Users, Wallet, Warehouse, type LucideIcon } from 'lucide-react';
 import { RENTALS_ENABLED } from '@/lib/features';
 import type { ModuleId } from './module-paths';
 
@@ -32,12 +32,21 @@ export interface ModuleDef {
 export const MODULES: ModuleDef[] = [
   {
     id: 'personal',
-    name: 'Personal',
+    name: 'Stock',
     nameTa: 'வீட்டு பொருட்கள்',
-    description: 'Groceries, medicines & gold rates',
+    description: 'Groceries & medicine stock',
     icon: Package2,
     colorVar: '--module-personal',
     homePath: '/inventory',
+  },
+  {
+    id: 'goldpower',
+    name: 'Gold & Power',
+    nameTa: 'தங்கம் & மின்சாரம்',
+    description: 'Gold, silver rates & power cuts',
+    icon: Gem,
+    colorVar: '--module-goldpower',
+    homePath: '/gold-power',
   },
   {
     id: 'medicines',

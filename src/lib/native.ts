@@ -88,3 +88,110 @@ export const getNativeBuild = async (): Promise<number | null> => {
   const value = parseInt(build, 10);
   return Number.isNaN(value) ? null : value;
 };
+
+// ---- Reminders (ReminderPlugin in the APK, versionCode 8+) -------------------------------------
+
+export type ReminderStyle = 'full' | 'popup';
+export type ReminderSound = 'alarm' | 'notification' | 'silent' | 'custom';
+
+export interface NativeReminder {
+  id: string;
+  kind: 'medicine' | 'milk' | 'power';
+  title: string;
+  body: string;
+  /** Epoch milliseconds of the next time it should fire. */
+  at: number;
+  repeatDaily: boolean;
+  style: ReminderStyle;
+  sound: ReminderSound;
+  url: string;
+  /** At most 2 buttons on the notification and on the full-screen alarm. */
+  actions: { id: string; label: string; url: string }[];
+}
+
+/** First APK that has the reminder plugin. */
+export const REMINDERS_BUILD = 8;
+
+export type ReminderPermissions = { notifications: boolean; exactAlarm: boolean; fullScreen: boolean };
+
+type ReminderPlugin = {
+  schedule: (o: { list: NativeReminder[] }) => Promise<void>;
+  test: (o: { reminder: NativeReminder }) => Promise<void>;
+  permissions: () => Promise<ReminderPermissions>;
+  request: (o: { which: keyof ReminderPermissions }) => Promise<void>;
+  pickSound: () => Promise<{ picked: boolean; name?: string }>;
+  addListener: (
+    event: 'reminderAction',
+    cb: (e: { reminderId: string; actionId: string | null; url: string }) => void,
+  ) => Promise<{ remove: () => Promise<void> }>;
+};
+
+const getReminderPlugin = async (): Promise<ReminderPlugin> => {
+  const { registerPlugin } = await import('@capacitor/core');
+  return registerPlugin<ReminderPlugin>('Reminder');
+};
+
+/** True in the app when the installed APK has the reminder plugin. False in a browser. */
+export const remindersAvailable = async (): Promise<boolean> => {
+  if (!isNativeApp()) return false;
+  const build = await getNativeBuild().catch(() => null);
+  return build !== null && build >= REMINDERS_BUILD;
+};
+
+/** Replaces every reminder on the phone with this list. */
+export const scheduleReminders = async (list: NativeReminder[]): Promise<void> => {
+  if (!(await remindersAvailable())) return;
+  const Reminder = await getReminderPlugin();
+  await Reminder.schedule({ list });
+};
+
+/** Fires the reminder on the phone in about 5 seconds. */
+export const testReminder = async (r: NativeReminder): Promise<void> => {
+  if (!(await remindersAvailable())) return;
+  const Reminder = await getReminderPlugin();
+  await Reminder.test({ reminder: r });
+};
+
+export const reminderPermissions = async (): Promise<ReminderPermissions> => {
+  const none: ReminderPermissions = { notifications: false, exactAlarm: false, fullScreen: false };
+  if (!(await remindersAvailable())) return none;
+  const Reminder = await getReminderPlugin();
+  return Reminder.permissions().catch(() => none);
+};
+
+/** Opens the system prompt or settings page for one permission. */
+export const requestReminderPermission = async (which: keyof ReminderPermissions): Promise<void> => {
+  if (!(await remindersAvailable())) return;
+  const Reminder = await getReminderPlugin();
+  await Reminder.request({ which });
+};
+
+/** Lets the person choose a sound file; null when cancelled or outside the app. */
+export const pickReminderSound = async (): Promise<{ name: string } | null> => {
+  if (!(await remindersAvailable())) return null;
+  const Reminder = await getReminderPlugin();
+  const r = await Reminder.pickSound().catch(() => null);
+  return r && r.picked ? { name: r.name || 'My music' } : null;
+};
+
+/**
+ * Called when the person taps a reminder or one of its buttons (also for a tap that started the
+ * app). Returns a function that stops listening. No-op outside the app.
+ */
+export const onReminderAction = (
+  cb: (e: { reminderId: string; actionId: string | null; url: string }) => void,
+): (() => void) => {
+  let removed = false;
+  let handle: { remove: () => Promise<void> } | null = null;
+  void (async () => {
+    if (!(await remindersAvailable())) return;
+    const Reminder = await getReminderPlugin();
+    const h = await Reminder.addListener('reminderAction', cb);
+    if (removed) void h.remove();
+    else handle = h;
+  })().catch(() => {});
+  return () => {
+    removed = true;
+    if (handle) void handle.remove();
+  };
+};

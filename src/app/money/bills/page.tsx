@@ -2,11 +2,12 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
-import { AlertTriangle, IndianRupee, Plus, Receipt } from 'lucide-react';
+import { Check, Plus, Receipt } from 'lucide-react';
 import { ModuleHeader } from '@/components/ui/module-header';
 import { HeaderButton } from '@/components/ui/page-header';
 import { withAuth } from '@/components/Auth/with-auth';
-import { Bi, EmptyState, ErrorNote, LoadingNote, MonthSwitcher, NumberDialog, StatusBadge, useUndo } from '@/components/apps/shared';
+import { EmptyState, ErrorNote, IconBadge, ListGroup, LoadingNote, MonthSwitcher, NumberDialog, cardClass } from '@/components/apps/shared';
+import { DoneScreen, useUndo } from '@/components/apps/feedback';
 import { useAuthUser } from '@/firebase/auth/use-auth-user';
 import { getBillPayments, getBills, payBill, unpayBill, type Bill, type BillPayment } from '@/firebase/apps/household';
 import { dayKey, dayLabel, daysInMonth, monthKey, monthLabel, rupees } from '@/lib/dates';
@@ -25,7 +26,8 @@ function BillsPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [paying, setPaying] = useState<Bill | null>(null);
-  const { show, bar } = useUndo({ aboveNav: true });
+  const { show, bar } = useUndo();
+  const [done, setDone] = useState<{ title: string; detail: string } | null>(null);
   const today = dayKey();
 
   const load = useCallback(async () => {
@@ -65,10 +67,11 @@ function BillsPage() {
       await payBill(user.uid, bill.id, month, amount);
       setPaid(bill, { id: `${bill.id}_${month}`, billId: bill.id, month, amount });
       setPaying(null);
+      setDone({ title: `${bill.name} paid`, detail: rupees(amount) });
       show(`${bill.name} paid ${rupees(amount)}`, async () => {
         await unpayBill(user.uid, bill.id, month);
         setPaid(bill, null);
-      }, 'செலுத்தியது');
+      });
     } catch (err) {
       logger.error('Paying bill failed', err);
       setError(`${bill.name} was not saved. Check the internet connection and try again.`);
@@ -110,67 +113,56 @@ function BillsPage() {
           />
         ) : (
           <>
-            <div className="flex items-end justify-between gap-3 px-1">
-              <p className="text-base text-muted-foreground">
-                {monthLabel(month).split(' ')[0]} bills
-                <span className="block text-sm">{rupees(paidTotal)} paid · பில்கள்</span>
-              </p>
+            <section aria-label="Bills summary" className={`${cardClass} p-5`}>
+              <p className="text-sm font-medium text-muted-foreground">{monthLabel(month).split(' ')[0]} bills · பில்கள்</p>
               {toPay.length ? (
-                <p className="text-right">
-                  <span className="text-[2rem] font-bold tabular-nums">{rupees(toPayAmount)}</span> <span className="text-base text-muted-foreground">left</span>
+                <p className="mt-1 text-[2.5rem] font-semibold leading-tight tracking-tight tabular-nums">
+                  {rupees(toPayAmount)} <span className="text-base font-normal tracking-normal text-muted-foreground">left to pay</span>
                 </p>
               ) : (
-                <StatusBadge tone="ok" en="All paid" ta="அனைத்தும்" />
+                <p className="mt-1 text-[2.5rem] font-semibold leading-tight tracking-tight text-ok">All paid</p>
               )}
-            </div>
+              <p className="mt-1 text-base text-muted-foreground">
+                {rupees(paidTotal)} paid so far · {payments.length} of {bills.length} paid
+              </p>
+            </section>
 
-            {ordered.map((b) => {
-              const paid = paidBy.get(b.id);
-              const due = dueDate(b, month);
-              const late = !paid && due < today;
-              const l = billLabel(b.category);
-              const Icon = l.icon;
-              return (
-                <article key={b.id} className={`rounded-3xl bg-card p-4 shadow-soft ${!paid ? (late ? 'ring-2 ring-destructive/70' : 'ring-2 ring-warn/60') : 'ring-1 ring-border/60'}`}>
-                  <Link href={`/money/bill?id=${b.id}`} className="flex items-start gap-3" aria-label={`Change ${b.name}`}>
-                    <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-primary/10 text-primary dark:bg-primary/20">
-                      <Icon className="h-6 w-6" aria-hidden />
-                    </span>
-                    <span className="min-w-0 flex-1">
-                      <span className="block truncate text-xl font-bold leading-snug">{b.name}</span>
-                      {l.ta && <span className="block truncate text-sm font-medium text-muted-foreground">{l.ta}</span>}
-                      <span className={`block text-base ${late ? 'font-semibold text-destructive' : 'text-muted-foreground'}`}>
-                        {paid ? `Paid this month` : `${late ? 'Was due' : 'Due'} ${dayLabel(due)}`}
+            <ListGroup>
+              {ordered.map((b) => {
+                const paid = paidBy.get(b.id);
+                const due = dueDate(b, month);
+                const late = !paid && due < today;
+                const l = billLabel(b.category);
+                return (
+                  <li key={b.id} className="flex min-h-16 items-center gap-3 py-2 pl-4 pr-3">
+                    <IconBadge icon={paid ? Check : l.icon} tone={paid ? 'good' : late ? 'bad' : 'muted'} />
+                    <Link href={`/money/bill?id=${b.id}`} className="flex min-h-14 min-w-0 flex-1 flex-col justify-center" aria-label={`Change ${b.name}`}>
+                      <span className="truncate font-semibold">
+                        {b.name}
+                        {l.ta && <span className="text-base font-medium text-muted-foreground"> · {l.ta}</span>}
                       </span>
-                    </span>
-                    <span className="shrink-0 text-[1.625rem] font-bold tabular-nums">{rupees(paid ? paid.amount : b.amount)}</span>
-                  </Link>
-                  <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+                      <span className={`text-sm ${paid ? 'text-ok' : late ? 'font-semibold text-destructive' : 'text-muted-foreground'}`}>
+                        {paid ? 'Paid this month' : `${late ? 'Late, was due' : 'Due'} ${dayLabel(due)}`}
+                      </span>
+                    </Link>
+                    <span className="shrink-0 font-semibold tabular-nums">{rupees(paid ? paid.amount : b.amount)}</span>
                     {paid ? (
-                      <StatusBadge tone="ok" en="Paid" ta="செலுத்தியது" />
-                    ) : late ? (
-                      <StatusBadge tone="warn" en="Late" ta="தாமதம்" icon={AlertTriangle} />
-                    ) : (
-                      <StatusBadge tone="warn" en="Due" ta="நிலுவை" />
-                    )}
-                    {paid ? (
-                      <button type="button" onClick={() => unpay(b, paid)} className="min-h-12 rounded-xl px-3 text-base font-semibold text-muted-foreground">
+                      <button type="button" onClick={() => unpay(b, paid)} className="min-h-12 shrink-0 rounded-full px-2 text-sm font-semibold text-muted-foreground">
                         Not paid?
                       </button>
                     ) : (
                       <button
                         type="button"
                         onClick={() => setPaying(b)}
-                        className="ml-auto flex min-h-14 items-center gap-2 rounded-2xl bg-primary px-5 font-bold text-primary-foreground shadow-sm active:scale-[0.98]"
+                        className="min-h-12 shrink-0 rounded-full bg-primary px-5 text-base font-semibold text-primary-foreground active:opacity-90"
                       >
-                        <IndianRupee className="h-5 w-5" aria-hidden />
-                        <Bi en="Pay" ta="செலுத்து" className="items-start" />
+                        Pay
                       </button>
                     )}
-                  </div>
-                </article>
-              );
-            })}
+                  </li>
+                );
+              })}
+            </ListGroup>
             <p className="px-1 text-base text-muted-foreground">Tap a bill to change it. Paid bills count in this month&apos;s spending.</p>
           </>
         )}
@@ -187,6 +179,7 @@ function BillsPage() {
         onSave={(v) => (paying ? pay(paying, v) : undefined)}
         onClose={() => setPaying(null)}
       />
+      <DoneScreen open={done !== null} title={done?.title ?? ''} detail={done?.detail} onClose={() => setDone(null)} />
       {bar}
     </div>
   );

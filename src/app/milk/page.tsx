@@ -1,79 +1,82 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
-import { Ban, CalendarDays, ChevronRight, Loader2, Milk, Pencil, Settings2 } from 'lucide-react';
+import { useRouter, useSearchParams } from 'next/navigation';
+import { Bell, Check, ChevronRight, Loader2, Milk, Settings2 } from 'lucide-react';
+import { HeaderButton } from '@/components/ui/page-header';
 import { ModuleHeader } from '@/components/ui/module-header';
 import { withAuth } from '@/components/Auth/with-auth';
-import { Bi, EmptyState, ErrorNote, IconBadge, ListGroup, LoadingNote, NumberDialog, StatusBadge, useUndo } from '@/components/apps/shared';
-import { MilkBill } from '@/components/apps/milk-bill';
+import { EmptyState, ErrorNote, IconBadge, ListGroup, LoadingNote, NumberDialog, cardClass, pill } from '@/components/apps/shared';
+import { DoneScreen, useUndo } from '@/components/apps/feedback';
+import { MilkWeek } from '@/components/apps/milk-calendar';
 import { useAuthUser } from '@/firebase/auth/use-auth-user';
 import {
   clearMilkDay,
   getMilkMonth,
-  getMilkPayment,
   getMilkSettings,
+  saveMilkSettings,
   setMilkDay,
   type MilkEntry,
-  type MilkPayment,
   type MilkSettings,
 } from '@/firebase/apps/household';
-import { dayKey, dayLabel, monthKey, monthLabel, rupees } from '@/lib/dates';
-import { litreText, litres } from '@/lib/milk';
+import { dayKey, dayLabel, monthKey, monthLabel, rupees, timeLabel } from '@/lib/dates';
+import { litres } from '@/lib/milk';
 import { logger } from '@/lib/logger';
 
-// The four amounts people actually buy; anything else goes through "Other".
-const PRESETS = [0.5, 1, 1.5, 2];
-const WEEK_DAYS = 6;
+// The amounts people actually buy; anything else goes through "Other".
+const PRESETS = [0.5, 0.75, 1, 1.5];
+const round2 = (n: number) => Math.round(n * 100) / 100;
 
-const daysBefore = (today: string, n: number) =>
-  Array.from({ length: n }, (_, i) => {
-    const d = new Date(`${today}T12:00:00`);
-    d.setDate(d.getDate() - (i + 1));
-    return dayKey(d);
-  });
+/** The daily reminder row reads the phone's reminder settings (set in Settings, Reminders). */
+function useMilkReminder() {
+  const [r, setR] = useState<{ on: boolean; time: string }>({ on: true, time: '07:30' });
+  useEffect(() => {
+    try {
+      const m = JSON.parse(localStorage.getItem('reminders-v1') ?? '{}')?.milk;
+      setR({ on: m?.on !== false, time: typeof m?.time === 'string' && /^\d\d:\d\d$/.test(m.time) ? m.time : '07:30' });
+    } catch {
+      /* no saved reminder settings: show the defaults */
+    }
+  }, []);
+  return r;
+}
 
 function MilkPage() {
   const { user } = useAuthUser();
+  const router = useRouter();
+  const params = useSearchParams();
   const today = dayKey();
   const month = monthKey();
-  const week = useMemo(() => daysBefore(today, WEEK_DAYS), [today]);
+  const reminder = useMilkReminder();
   const [settings, setSettings] = useState<MilkSettings | null>(null);
-  // The day the big buttons save: today, or a day picked from the week list.
-  const [selected, setSelected] = useState(today);
   const [entries, setEntries] = useState<Map<string, MilkEntry>>(new Map());
-  const [payment, setPayment] = useState<MilkPayment | null>(null);
   const [loaded, setLoaded] = useState(false);
   const [error, setError] = useState('');
-  const [savingValue, setSavingValue] = useState<number | null>(null);
-  const [otherOpen, setOtherOpen] = useState(false);
+  const [saving, setSaving] = useState<number | null>(null);
+  const [editing, setEditing] = useState<string | null>(null);
+  const [done, setDone] = useState<{ title: string; detail?: string } | null>(null);
   const { show, bar } = useUndo();
+  const handledLink = useRef(false);
 
   const load = useCallback(async () => {
     if (!user) return;
     setError('');
     try {
-      // The week list can reach back into last month.
-      const months = [...new Set([month, ...week.map((d) => d.slice(0, 7))])];
-      const [s, p, ...lists] = await Promise.all([getMilkSettings(user.uid), getMilkPayment(user.uid, month), ...months.map((m) => getMilkMonth(user.uid, m))]);
+      const [s, list] = await Promise.all([getMilkSettings(user.uid), getMilkMonth(user.uid, month)]);
       setSettings(s);
-      setPayment(p);
-      setEntries(new Map(lists.flat().map((e) => [e.date, e])));
+      setEntries(new Map(list.map((e) => [e.date, e])));
     } catch (err) {
       logger.error('Loading milk failed', err);
       setError('Milk details could not be loaded. Check the internet connection.');
     } finally {
       setLoaded(true);
     }
-  }, [user, month, week]);
+  }, [user, month]);
 
   useEffect(() => {
     load();
   }, [load]);
-
-  const monthEntries = [...entries.values()].filter((e) => e.month === month);
-  const entry = entries.get(selected);
-  const isToday = selected === today;
 
   const putLocal = (date: string, value: MilkEntry | undefined) =>
     setEntries((prev) => {
@@ -83,40 +86,89 @@ function MilkPage() {
       return next;
     });
 
-  const saveDay = async (l: number) => {
-    if (!user || !settings || savingValue !== null) return;
-    const date = selected;
-    const before = entries.get(date);
-    setSavingValue(l);
-    setError('');
+  const saveDay = useCallback(
+    async (date: string, l: number, tick = false) => {
+      if (!user || !settings) return;
+      const before = entries.get(date);
+      setSaving(l);
+      setError('');
+      try {
+        // Keep the rate the day was first saved with, so a later price change never rewrites old bills.
+        const rate = before?.rate ?? settings.rate;
+        await setMilkDay(user.uid, date, l, rate);
+        putLocal(date, { id: date, date, month: date.slice(0, 7), litres: l, rate });
+        setEditing(null);
+        const what = l > 0 ? `${litres(l)} saved` : 'No milk saved';
+        if (tick) setDone({ title: what, detail: dayLabel(date) });
+        show(date === today ? what : `${dayLabel(date)}: ${what}`, async () => {
+          if (before) await setMilkDay(user.uid, date, before.litres, before.rate);
+          else await clearMilkDay(user.uid, date);
+          putLocal(date, before);
+        });
+      } catch (err) {
+        logger.error('Saving milk failed', err);
+        setError(`${dayLabel(date)} was not saved. Check the internet connection and tap again.`);
+      } finally {
+        setSaving(null);
+      }
+    },
+    [user, settings, entries, today, show],
+  );
+
+  // Deep link /milk?add=default (from the reminder): save today's usual amount once, then go to /milk.
+  useEffect(() => {
+    if (!loaded || handledLink.current || params?.get('add') !== 'default') return;
+    handledLink.current = true;
+    const finish = () => router.replace('/milk');
+    if (!settings) return finish();
+    const t = entries.get(today);
+    if (t && t.litres === settings.defaultLitres) {
+      setDone({ title: `${litres(t.litres)} saved`, detail: dayLabel(today) });
+      return finish();
+    }
+    saveDay(today, settings.defaultLitres, true).finally(finish);
+  }, [loaded, params, settings, entries, today, saveDay, router]);
+
+  const makeUsual = async (l: number) => {
+    if (!user || !settings) return;
+    const before = settings;
     try {
-      // Keep the rate the day was first saved with, so a later price change never rewrites old bills.
-      const rate = before?.rate ?? settings.rate;
-      await setMilkDay(user.uid, date, l, rate);
-      putLocal(date, { id: date, date, month: date.slice(0, 7), litres: l, rate });
-      setOtherOpen(false);
-      const what = l > 0 ? `${litres(l)} saved` : 'No milk saved';
-      show(isToday ? what : `${dayLabel(date)}: ${what}`, async () => {
-        if (before) await setMilkDay(user.uid, date, before.litres, before.rate);
-        else await clearMilkDay(user.uid, date);
-        putLocal(date, before);
-      }, l > 0 ? `${litreText(l)} லி சேமித்தது` : 'பால் இல்லை');
+      const next = { ...settings, defaultLitres: l };
+      await saveMilkSettings(user.uid, next);
+      setSettings(next);
+      show(`${litres(l)} is now your usual`, async () => {
+        await saveMilkSettings(user.uid, before);
+        setSettings(before);
+      });
     } catch (err) {
-      logger.error('Saving milk failed', err);
-      setError(`${dayLabel(date)} was not saved. Check the internet connection and tap again.`);
-    } finally {
-      setSavingValue(null);
+      logger.error('Saving the usual milk failed', err);
+      setError('The usual amount was not saved. Check the internet connection and try again.');
     }
   };
 
-  const pickDay = (date: string) => {
-    setSelected(date);
-    window.scrollTo({ top: 0, behavior: 'smooth' });
-  };
+  const monthEntries = useMemo(() => [...entries.values()], [entries]);
+  const monthLitres = monthEntries.reduce((s, e) => s + e.litres, 0);
+  const monthAmount = round2(monthEntries.reduce((s, e) => s + e.litres * e.rate, 0));
+  const entry = entries.get(today);
+  const usual = settings?.defaultLitres ?? 0;
+  const savedUsual = !!entry && entry.litres === usual;
+  const busy = saving !== null;
+  const chosen = (l: number) => entry?.litres === l;
+  const other = !!entry && entry.litres > 0 && !PRESETS.includes(entry.litres);
+  const choice = (active: boolean) =>
+    `flex h-14 items-center justify-center gap-2 rounded-2xl px-3 text-xl font-semibold tabular-nums disabled:opacity-60 ${
+      active ? 'bg-tint text-tint-foreground' : 'bg-card text-foreground'
+    }`;
+  // The last seven days, ending today, for the week strip.
+  const weekDays = Array.from({ length: 7 }, (_, i) => {
+    const d = new Date(`${today}T12:00:00`);
+    d.setDate(d.getDate() - (6 - i));
+    return dayKey(d);
+  });
 
   return (
     <div className="min-h-screen bg-background text-foreground">
-      <ModuleHeader title="Milk" subtitle="பால் கணக்கு" />
+      <ModuleHeader title="Milk" subtitle="பால் கணக்கு" right={<HeaderButton icon={Settings2} label="Setup" href="/milk/settings" />} />
 
       {!loaded ? (
         <LoadingNote label="Loading milk…" />
@@ -134,142 +186,94 @@ function MilkPage() {
           )}
         </main>
       ) : (
-        <main className="mx-auto max-w-md space-y-5 p-4 pb-28 text-lg">
+        <main className="mx-auto max-w-md space-y-4 p-4 pb-28 text-lg">
           {error && <ErrorNote message={error} onRetry={load} />}
 
-          {user && (
-            <MilkBill
-              uid={user.uid}
-              month={month}
-              entries={monthEntries}
-              settings={settings}
-              payment={payment}
-              onEntries={(list) =>
-                setEntries((prev) => {
-                  const next = new Map(prev);
-                  list.forEach((e) => next.set(e.date, e));
-                  return next;
-                })
-              }
-              onPayment={setPayment}
-              onError={setError}
-              show={show}
-              calendarLink
-            />
-          )}
+          <Link href="/milk/month" aria-label="Bill and full month" className={`${cardClass} flex items-center gap-3 p-5 active:opacity-80`}>
+            <span className="min-w-0 flex-1">
+              <span className="block text-sm font-medium text-muted-foreground">{monthLabel(month)} bill · மாத கணக்கு</span>
+              <span className="mt-1 block text-[2.25rem] font-semibold leading-tight tracking-tight tabular-nums">{rupees(monthAmount)}</span>
+              <span className="block text-sm text-muted-foreground">
+                {litres(monthLitres)} · {monthEntries.filter((e) => e.litres > 0).length} days
+              </span>
+            </span>
+            <span className="rounded-lg bg-background px-2.5 py-1 text-sm font-semibold text-warn">To pay</span>
+            <ChevronRight className="h-5 w-5 shrink-0 text-muted-foreground" aria-hidden />
+          </Link>
 
-          <section aria-label="Selected day">
-            <p className="px-1 text-base font-medium text-muted-foreground">
-              {isToday ? `Today · ${dayLabel(selected)} · இன்று` : dayLabel(selected)}
-            </p>
-            <div className="mt-2 flex items-center justify-between gap-3 rounded-3xl bg-card p-4 shadow-soft ring-1 ring-border/60">
-              <div className="min-w-0">
-                <p className="text-[2.75rem] font-bold leading-none tabular-nums">{entry ? (entry.litres > 0 ? litres(entry.litres) : 'No milk') : '0 L'}</p>
-                <p className="mt-1 truncate text-base text-muted-foreground">
-                  {entry && entry.litres > 0
-                    ? `${rupees(Math.round(entry.litres * entry.rate * 100) / 100)} · ${settings.supplier}, ${rupees(entry.rate)}/L`
-                    : entry
-                      ? settings.supplier
-                      : 'Not given yet'}
-                </p>
-              </div>
-              {entry ? <StatusBadge tone="ok" en="Saved" ta="சேமித்தது" /> : <StatusBadge tone="warn" en="Due" ta="நிலுவை" />}
+          <div className="flex items-center justify-between px-1">
+            <h2 className="text-base font-semibold">Today · இன்று</h2>
+            <span className={`text-sm font-semibold ${entry ? 'text-ok' : 'text-warn'}`}>
+              {entry ? (entry.litres > 0 ? `${litres(entry.litres)} saved · ${rupees(round2(entry.litres * entry.rate))}` : 'No milk') : 'Not saved yet · இன்று பதிவு இல்லை'}
+            </span>
+          </div>
+
+          <section aria-label="Today" className={`flex items-center gap-3 rounded-3xl p-5 ${savedUsual ? 'bg-tint text-tint-foreground' : 'bg-card'}`}>
+            <div className="min-w-0 flex-1">
+              <p className="text-[2.5rem] font-semibold leading-tight tracking-tight tabular-nums">{litres(usual)}</p>
+              <p className={`text-sm font-medium ${savedUsual ? '' : 'text-muted-foreground'}`}>★ Usual · வழக்கமான அளவு</p>
             </div>
-            {!isToday && (
-              <button type="button" onClick={() => setSelected(today)} className="mt-2 min-h-14 w-full rounded-2xl bg-secondary font-semibold">
-                Back to today · இன்று
+            {savedUsual ? (
+              <span className="flex min-h-12 items-center gap-2 px-2 text-base font-semibold">
+                <Check className="h-5 w-5" aria-hidden /> Saved
+              </span>
+            ) : (
+              <button type="button" disabled={busy} onClick={() => saveDay(today, usual, true)} className={pill('filled', 'md')}>
+                {saving === usual ? <Loader2 className="h-5 w-5 animate-spin" aria-hidden /> : <Check className="h-5 w-5" aria-hidden />}
+                Save {litres(usual)}
               </button>
             )}
           </section>
 
-          <section aria-labelledby="how-much">
-            <h2 id="how-much" className="px-1 font-semibold">
-              {isToday ? 'How much today?' : 'How much that day?'} <span className="text-base font-medium text-muted-foreground">எவ்வளவு?</span>
+          <section aria-labelledby="or-choose">
+            <h2 id="or-choose" className="px-1 text-sm font-medium text-muted-foreground">
+              Or choose · வேறு அளவு
             </h2>
-            <div className="mt-2 grid grid-cols-2 gap-3" role="group" aria-label="Litres">
-              {PRESETS.map((l) => {
-                const active = entry?.litres === l;
-                return (
-                  <button
-                    key={l}
-                    type="button"
-                    aria-pressed={active}
-                    disabled={savingValue !== null}
-                    onClick={() => saveDay(l)}
-                    className={`relative flex h-20 items-center justify-center rounded-2xl text-[2rem] font-bold tabular-nums transition-all active:scale-[0.97] ${
-                      active ? 'bg-primary text-primary-foreground shadow-md' : 'bg-card ring-2 ring-primary/35'
-                    }`}
-                  >
-                    {savingValue === l ? <Loader2 className="h-7 w-7 animate-spin" aria-hidden /> : litres(l)}
-                    {settings.defaultLitres === l && !active && (
-                      <span className="absolute right-2 top-1 text-sm font-semibold text-muted-foreground">usual</span>
-                    )}
-                  </button>
-                );
-              })}
-            </div>
-            <div className="mt-3 grid grid-cols-2 gap-3">
-              <button
-                type="button"
-                disabled={savingValue !== null}
-                onClick={() => setOtherOpen(true)}
-                aria-pressed={!!entry && entry.litres > 0 && !PRESETS.includes(entry.litres)}
-                className="flex min-h-14 items-center justify-center gap-2 rounded-2xl bg-secondary px-3 font-semibold"
-              >
-                <Pencil className="h-5 w-5 shrink-0" aria-hidden />
-                {entry && entry.litres > 0 && !PRESETS.includes(entry.litres) ? <Bi en={litres(entry.litres)} ta="மாற்று" /> : <Bi en="Other" ta="மற்றவை" />}
+            <div className="mt-2 grid grid-cols-3 gap-3" role="group" aria-label="Litres today">
+              {PRESETS.map((l) => (
+                <button key={l} type="button" aria-pressed={chosen(l)} disabled={busy} onClick={() => saveDay(today, l)} className={choice(chosen(l))}>
+                  {litres(l)}
+                </button>
+              ))}
+              <button type="button" aria-pressed={other} disabled={busy} onClick={() => setEditing(today)} className={choice(other)}>
+                {other ? litres(entry!.litres) : 'Other'}
               </button>
-              <button
-                type="button"
-                disabled={savingValue !== null}
-                onClick={() => saveDay(0)}
-                aria-pressed={entry?.litres === 0}
-                className={`flex min-h-14 items-center justify-center gap-2 rounded-2xl px-3 font-semibold ${
-                  entry?.litres === 0 ? 'bg-primary text-primary-foreground' : 'bg-secondary'
-                }`}
-              >
-                <Ban className="h-5 w-5 shrink-0" aria-hidden />
-                <Bi en="No milk" ta="பால் இல்லை" />
+              <button type="button" aria-pressed={entry?.litres === 0} disabled={busy} onClick={() => saveDay(today, 0)} className={`${choice(entry?.litres === 0)} col-span-1 text-base`}>
+                No milk
               </button>
             </div>
+            {entry && entry.litres > 0 && entry.litres !== usual && (
+              <button type="button" onClick={() => makeUsual(entry.litres)} className="mt-2 flex min-h-12 w-full items-center justify-center rounded-full text-base font-semibold text-primary">
+                Make {litres(entry.litres)} my usual
+              </button>
+            )}
           </section>
 
-
-          <section aria-labelledby="this-week">
-            <h2 id="this-week" className="px-1 font-semibold">
-              This week <span className="text-base font-medium text-muted-foreground">இந்த வாரம்</span>
-            </h2>
-            <ListGroup>
-              {week.map((date) => {
-                const e = entries.get(date);
-                return (
-                  <li key={date}>
-                    <button
-                      type="button"
-                      onClick={() => pickDay(date)}
-                      aria-pressed={selected === date}
-                      className={`flex min-h-16 w-full items-center gap-3 px-4 py-2 text-left active:bg-secondary ${selected === date ? 'bg-primary/10' : ''}`}
-                    >
-                      <span className="min-w-0 flex-1 truncate">{dayLabel(date)}</span>
-                      <span className="w-20 text-right font-bold tabular-nums">{e ? (e.litres > 0 ? litres(e.litres) : '—') : ''}</span>
-                      <span className="w-24 text-right text-base text-muted-foreground tabular-nums">
-                        {e ? (e.litres > 0 ? rupees(Math.round(e.litres * e.rate * 100) / 100) : 'No milk') : 'Not entered'}
-                      </span>
-                    </button>
-                  </li>
-                );
-              })}
-            </ListGroup>
-            <p className="mt-2 px-1 text-base text-muted-foreground">Tap a day to change it.</p>
-          </section>
+          <MilkWeek days={weekDays} byDay={entries} today={today} onPick={setEditing} />
+          <div className="flex items-center justify-between gap-2 px-1">
+            <p className="min-w-0 text-sm text-muted-foreground">Tap a day to enter or change its milk.</p>
+            <Link href="/milk/month" className="flex h-12 shrink-0 items-center rounded-full px-3 text-base font-semibold text-primary">
+              Full month
+            </Link>
+          </div>
 
           <ListGroup>
             <li>
+              <Link href="/settings/reminders" className="flex min-h-16 items-center gap-3 px-4 py-3 active:bg-secondary">
+                <IconBadge icon={Bell} />
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate font-semibold">{reminder.on ? `Daily reminder · ${timeLabel(reminder.time)}` : 'Daily reminder · Off'}</span>
+                  <span className="block text-sm text-muted-foreground">தினசரி நினைவூட்டல்</span>
+                </span>
+                <span className="text-base font-semibold text-primary">Change</span>
+              </Link>
+            </li>
+            <li>
               <Link href="/milk/settings" className="flex min-h-16 items-center gap-3 px-4 py-3 active:bg-secondary">
-                <IconBadge icon={Settings2} />
+                <IconBadge icon={Milk} />
                 <span className="min-w-0 flex-1">
                   <span className="block truncate font-semibold">{settings.supplier}</span>
-                  <span className="block text-base text-muted-foreground">
+                  <span className="block text-sm text-muted-foreground">
                     {rupees(settings.rate)} a litre · usually {litres(settings.defaultLitres)}
                   </span>
                 </span>
@@ -281,17 +285,29 @@ function MilkPage() {
       )}
 
       <NumberDialog
-        open={otherOpen}
-        title={isToday ? 'Litres today' : `Litres on ${dayLabel(selected)}`}
-        description={isToday ? 'இன்றைய லிட்டர்' : undefined}
-        initial={entry?.litres || undefined}
+        open={editing !== null}
+        title={editing === today ? 'Litres today' : editing ? `Litres on ${dayLabel(editing)}` : ''}
+        description="Type 0 for no milk."
+        initial={editing ? entries.get(editing)?.litres || undefined : undefined}
         unit="L"
-        onSave={(v) => saveDay(v)}
-        onClose={() => setOtherOpen(false)}
+        quick={[0.5, 0.75, 1, 1.5]}
+        allowZero
+        onSave={(v) => (editing ? saveDay(editing, v) : undefined)}
+        onClose={() => setEditing(null)}
       />
+      <DoneScreen open={done !== null} title={done?.title ?? ''} detail={done?.detail} onClose={() => setDone(null)} />
       {bar}
     </div>
   );
 }
 
-export default withAuth(MilkPage);
+function MilkPageWithLink() {
+  // useSearchParams needs a Suspense boundary.
+  return (
+    <Suspense fallback={<LoadingNote label="Loading milk…" />}>
+      <MilkPage />
+    </Suspense>
+  );
+}
+
+export default withAuth(MilkPageWithLink);

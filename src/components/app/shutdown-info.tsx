@@ -1,7 +1,8 @@
 'use client';
 
 import { useEffect, useState, useCallback } from 'react';
-import { RefreshCw, MapPin, ExternalLink, Zap, CheckCircle2, AlertTriangle, Pencil } from 'lucide-react';
+import { ExternalLink, MapPin } from 'lucide-react';
+import { pill } from '@/components/apps/shared';
 import { DataLoader } from '@/components/app/brand-loader';
 import { usePowerCuts } from '@/components/app/use-power-cuts';
 import { AREA_KEY, DEFAULT_AREA, areaWords, matchesArea, type PowerCut } from '@/lib/power-cuts';
@@ -53,148 +54,140 @@ function OfficialCuts() {
   const words = areaWords(area);
   const mine = cuts.filter((c) => matchesArea(c, words));
   const next = mine[0];
-  const today = dayKey();
   const dates = [...new Set(cuts.map((c) => c.date))];
+  const known = cuts.length > 0 || (!loading && !error);
 
   return (
-    <div className="space-y-4">
-      <div className="rounded-2xl border border-border bg-card p-4">
-        <div className="flex items-center gap-3">
-          <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-warn/15">
-            <Zap className="h-6 w-6 text-warn" />
-          </div>
-          <div className="min-w-0 flex-1">
-            <p className="text-lg font-bold text-foreground">Power cut · மின்தடை</p>
-            <p className="flex items-center gap-1 truncate text-base text-muted-foreground">
-              <MapPin className="h-4 w-4 shrink-0" /> {area}
-            </p>
-          </div>
-          {!editing && (
+    <div className="space-y-5">
+      <div className="flex min-h-16 items-center gap-3 rounded-3xl bg-card px-4 py-3">
+        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-background text-muted-foreground">
+          <MapPin className="h-5 w-5" aria-hidden />
+        </span>
+        <div className="min-w-0 flex-1">
+          <p className="text-sm font-medium text-muted-foreground">Your area · என் பகுதி</p>
+          <p className="truncate text-lg font-semibold text-foreground">{area}</p>
+        </div>
+        {!editing && (
+          <button
+            type="button"
+            onClick={() => {
+              setDraft(area);
+              setEditing(true);
+            }}
+            className={`${pill('tonal')} shrink-0`}
+          >
+            Change
+          </button>
+        )}
+      </div>
+      {editing && (
+        <div className="space-y-2 px-1">
+          <label className="block text-sm text-muted-foreground" htmlFor="power-area">
+            Area or street names, separated by commas
+          </label>
+          <input
+            id="power-area"
+            value={draft}
+            onChange={(e) => setDraft(e.target.value)}
+            maxLength={120}
+            className="h-14 w-full rounded-2xl bg-card px-4 text-lg text-foreground"
+          />
+          <div className="grid grid-cols-2 gap-2">
+            <button type="button" onClick={() => setEditing(false)} className={pill('outline')}>
+              Cancel
+            </button>
             <button
               type="button"
               onClick={() => {
-                setDraft(area);
-                setEditing(true);
+                saveArea(draft);
+                setEditing(false);
               }}
-              className="flex min-h-12 items-center gap-1.5 rounded-xl bg-secondary px-3 font-semibold text-foreground"
+              className={pill('filled')}
             >
-              <Pencil className="h-4 w-4" /> Area
+              Save
             </button>
-          )}
-        </div>
-        {editing && (
-          <div className="mt-3 space-y-2">
-            <label className="block text-sm font-medium text-muted-foreground" htmlFor="power-area">
-              Area or street names, separated by commas · பகுதி
-            </label>
-            <input
-              id="power-area"
-              value={draft}
-              onChange={(e) => setDraft(e.target.value)}
-              maxLength={120}
-              className="h-14 w-full rounded-xl border border-border bg-background px-3 text-lg text-foreground"
-            />
-            <div className="grid grid-cols-2 gap-2">
-              <button type="button" onClick={() => setEditing(false)} className="min-h-12 rounded-xl bg-secondary font-semibold">
-                Cancel
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  saveArea(draft);
-                  setEditing(false);
-                }}
-                className="min-h-12 rounded-xl bg-primary font-semibold text-primary-foreground"
-              >
-                Save
-              </button>
-            </div>
           </div>
-        )}
-      </div>
-
-      {/* The answer first: is there a planned cut in my area? */}
-      {cuts.length > 0 || (!loading && !error) ? (
-        next ? (
-          <div className="rounded-2xl border-2 border-warn bg-warn/10 p-4">
-            <p className="flex items-center gap-2 text-base font-bold text-warn">
-              <AlertTriangle className="h-5 w-5" /> {next.date === today ? 'Power cut today in your area' : 'Power cut planned in your area'}
-            </p>
-            <p className="mt-1 text-2xl font-bold text-foreground">{dayName(next.date)}</p>
-            <p className="text-xl font-semibold text-foreground">{when(next)}</p>
-            <p className="mt-1 text-base text-muted-foreground">{next.substation} · {next.work}</p>
-            {mine.length > 1 && <p className="mt-1 text-base text-muted-foreground">+{mine.length - 1} more later in your area</p>}
-          </div>
-        ) : (
-          <div className="rounded-2xl border border-ok/40 bg-ok/10 p-4">
-            <p className="flex items-center gap-2 text-lg font-bold text-ok">
-              <CheckCircle2 className="h-5 w-5" /> No planned power cut in your area
-            </p>
-            <p className="mt-1 text-base text-muted-foreground">உங்கள் பகுதியில் மின்தடை இல்லை</p>
-          </div>
-        )
-      ) : null}
-
-      <div className="flex items-baseline justify-between px-1 pt-1">
-        <p className="text-base font-semibold text-foreground">Planned in Coimbatore</p>
-        <p className="text-sm text-muted-foreground">Official TNPDCL list</p>
-      </div>
-
-      {loading && cuts.length === 0 ? (
-        <DataLoader label="Checking the official TNPDCL list…" />
-      ) : error && cuts.length === 0 ? (
-        <div className="rounded-2xl border border-border bg-card p-4 text-center">
-          <p className="font-medium text-destructive">The official list could not be loaded.</p>
-          <p className="mt-1 text-sm text-muted-foreground">The TNPDCL site may be busy. Try again, or open it below.</p>
-          <button type="button" onClick={refresh} className="mt-3 min-h-12 font-semibold text-primary">
-            Try again
-          </button>
-        </div>
-      ) : cuts.length === 0 ? (
-        <div className="rounded-2xl border border-border bg-card p-4 text-center">
-          <p className="font-medium text-foreground">No planned power cuts listed.</p>
-        </div>
-      ) : (
-        <div className="space-y-4">
-          {dates.map((date) => (
-            <div key={date} className="space-y-2">
-              <p className="px-1 text-base font-bold text-foreground">{dayName(date)}</p>
-              {cuts
-                .filter((c) => c.date === date)
-                .map((c, i) => {
-                  const yours = matchesArea(c, words);
-                  return (
-                    <div key={i} className={`rounded-2xl border bg-card p-4 ${yours ? 'border-2 border-warn' : 'border-border'}`}>
-                      <div className="flex items-start justify-between gap-2">
-                        <p className="text-lg font-bold text-foreground">{when(c)}</p>
-                        {yours && <span className="shrink-0 rounded-full bg-warn/15 px-2.5 py-1 text-sm font-bold text-warn">Your area</span>}
-                      </div>
-                      <p className="text-base font-semibold text-foreground">{c.substation}</p>
-                      <p className="mt-1 text-base leading-snug text-muted-foreground">{c.location}</p>
-                    </div>
-                  );
-                })}
-            </div>
-          ))}
         </div>
       )}
 
-      <div className="flex items-center justify-between gap-3">
-        <p className="text-sm text-muted-foreground">
-          {loading && cuts.length > 0
-            ? 'Updating…'
-            : updatedAt
-              ? `Updated ${new Date(updatedAt).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' })}`
-              : ''}
-        </p>
-        <button
-          type="button"
-          onClick={refresh}
-          disabled={loading}
-          className="flex min-h-12 items-center gap-1.5 rounded-xl bg-secondary px-3 text-sm font-medium text-foreground disabled:opacity-50"
-        >
-          <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} /> Refresh
-        </button>
+      {/* The answer first: is there a planned cut in my area? */}
+      {known && (
+        <div className={`rounded-3xl p-5 ${next ? 'bg-tint text-tint-foreground' : 'bg-card text-foreground'}`}>
+          {next ? (
+            <>
+              <p className="text-sm font-medium opacity-80">Next power cut in your area</p>
+              <p className="mt-2 text-[2rem] font-semibold leading-tight tracking-tight">{dayName(next.date)}</p>
+              <p className="text-xl font-semibold">{when(next)}</p>
+              <p className="mt-2 text-base opacity-80">{next.substation}</p>
+              {mine.length > 1 && <p className="text-sm opacity-80">{mine.length - 1} more planned later</p>}
+            </>
+          ) : (
+            <>
+              <p className="text-sm font-semibold text-ok">All clear</p>
+              <p className="mt-2 text-xl font-semibold text-foreground">No planned power cut in your area</p>
+              <p className="mt-1 text-base text-muted-foreground">உங்கள் பகுதியில் மின்தடை இல்லை</p>
+            </>
+          )}
+        </div>
+      )}
+
+      <div>
+        <p className="px-1 pb-2 text-base font-semibold text-foreground">Planned in Coimbatore · திட்டமிட்டது</p>
+        {loading && cuts.length === 0 ? (
+          <DataLoader label="Checking the official TNPDCL list…" />
+        ) : error && cuts.length === 0 ? (
+          <div className="rounded-3xl bg-card p-5 text-center">
+            <p className="font-medium text-foreground">The official list could not be loaded.</p>
+            <p className="mt-1 text-sm text-muted-foreground">The TNPDCL site may be busy.</p>
+            <button type="button" onClick={refresh} className={`mt-2 ${pill('tonal')}`}>
+              Try again
+            </button>
+          </div>
+        ) : cuts.length === 0 ? (
+          <div className="rounded-3xl bg-card p-5 text-center">
+            <p className="text-foreground">No planned power cuts listed.</p>
+          </div>
+        ) : (
+          <div className="divide-y divide-border overflow-hidden rounded-3xl bg-card">
+            {dates.map((date) => (
+              <div key={date} className="divide-y divide-border">
+                <p className="bg-background/60 px-4 py-2 text-sm font-semibold text-muted-foreground">{dayName(date)}</p>
+                {cuts
+                  .filter((c) => c.date === date)
+                  .map((c, i) => {
+                    const yours = matchesArea(c, words);
+                    return (
+                      <div key={i} className="min-h-16 px-4 py-3">
+                        <div className="flex items-baseline justify-between gap-3">
+                          <p className="text-base font-semibold text-foreground">{when(c)}</p>
+                          {yours && <span className="shrink-0 rounded-lg bg-background px-2.5 py-1 text-sm font-semibold text-warn">Your area</span>}
+                        </div>
+                        <p className="mt-0.5 text-base text-foreground">{c.substation}</p>
+                        <p className="mt-1 text-sm leading-relaxed text-muted-foreground">{c.location}</p>
+                      </div>
+                    );
+                  })}
+              </div>
+            ))}
+          </div>
+        )}
+        <div className="flex items-center justify-between gap-3 px-1 pt-1">
+          <p className="text-sm text-muted-foreground">
+            {loading && cuts.length > 0
+              ? 'Updating…'
+              : updatedAt
+                ? `Official TNPDCL list · ${new Date(updatedAt).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' })}`
+                : 'Official TNPDCL list'}
+          </p>
+          <button
+            type="button"
+            onClick={refresh}
+            disabled={loading}
+            className="min-h-12 shrink-0 px-2 text-sm font-semibold text-primary disabled:opacity-50"
+          >
+            Refresh
+          </button>
+        </div>
       </div>
     </div>
   );
@@ -236,52 +229,34 @@ export function ShutdownInfo() {
   };
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-6">
       <OfficialCuts />
 
-      <p className="px-1 pt-3 text-sm font-semibold text-foreground">Latest news</p>
-
-      {loading ? (
-        <DataLoader label="Checking latest updates…" />
-      ) : error ? (
-        <div className="py-8 text-center">
-          <p className="text-destructive font-medium">Could not load updates.</p>
-          <button onClick={() => load(true)} className="mt-3 min-h-12 text-primary font-semibold">Try again</button>
-        </div>
-      ) : items.length === 0 ? (
-        <div className="rounded-2xl border border-border bg-card p-4 text-center">
-          <p className="text-foreground font-medium">No recent shutdown news found.</p>
-        </div>
-      ) : (
-        <div className="space-y-3">
-          {items.map((it, idx) => (
-            <a
-              key={idx}
-              href={it.link}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="block rounded-2xl border border-border bg-card p-4 transition-colors hover:border-primary/50"
-            >
-              <p className="font-medium leading-snug text-foreground">{it.title}</p>
-              <div className="mt-2 flex items-center gap-2 text-xs text-muted-foreground">
-                {it.source && <span className="font-medium text-primary">{it.source}</span>}
-                {it.pubDate && <span>· {fmt(it.pubDate)}</span>}
-                <ExternalLink className="ml-auto h-3.5 w-3.5" />
-              </div>
-            </a>
-          ))}
-        </div>
-      )}
-
-      <a
-        href={PORTAL}
-        target="_blank"
-        rel="noopener noreferrer"
-        className="flex min-h-12 items-center justify-between rounded-2xl border border-border bg-background px-4 py-3 text-sm font-medium text-foreground"
-      >
-        <span>Open official TNPDCL outage portal</span>
-        <ExternalLink className="h-4 w-4 text-muted-foreground" />
-      </a>
+      <div>
+        <p className="px-1 pb-2 text-base font-semibold text-foreground">Latest news</p>
+        {loading ? (
+          <DataLoader label="Checking latest updates…" />
+        ) : error ? (
+          <div className="rounded-3xl bg-card p-5 text-center">
+            <p className="font-medium text-foreground">Could not load updates.</p>
+            <button onClick={() => load(true)} className={`mt-2 ${pill('tonal')}`}>Try again</button>
+          </div>
+        ) : (
+          <div className="divide-y divide-border overflow-hidden rounded-3xl bg-card">
+            {items.length === 0 && <p className="px-4 py-3 text-foreground">No recent shutdown news found.</p>}
+            {items.map((it, idx) => (
+              <a key={idx} href={it.link} target="_blank" rel="noopener noreferrer" className="block min-h-16 px-4 py-3">
+                <p className="leading-snug text-foreground">{it.title}</p>
+                <p className="mt-1 text-sm text-muted-foreground">{[it.source, fmt(it.pubDate)].filter(Boolean).join(' · ')}</p>
+              </a>
+            ))}
+          </div>
+        )}
+        <a href={PORTAL} target="_blank" rel="noopener noreferrer" className={`${pill('outline')} mt-4 w-full`}>
+          <ExternalLink className="h-5 w-5" aria-hidden />
+          <span>Official TNPDCL page</span>
+        </a>
+      </div>
       <p className="px-1 text-xs text-muted-foreground">
         Planned cuts come from the official TNPDCL list and are checked every 6 hours. TNPDCL can
         change or cancel work at short notice. News is from public sources.

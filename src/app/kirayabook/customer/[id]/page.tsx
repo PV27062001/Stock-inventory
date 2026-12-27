@@ -4,13 +4,14 @@ import { logger } from '@/lib/logger';
 
 import { useState, useEffect, useMemo } from 'react';
 import { useParams, useRouter } from 'next/navigation';
+import { backTo } from '@/lib/nav-stack';
 import { getCustomerById, getRentalsByCustomerId, deleteCustomer, Customer, Rental } from '@/firebase/kirayabook/firestore-service';
 import { Clock3, DollarSign, CheckCircle, AlertTriangle, Trash2, Loader2, CheckCircle2, Pencil, Expand } from 'lucide-react';
 import { formatMobile, isVerificationStale } from '@/lib/phone';
 import { Button } from '@/components/ui/button';
 import Link from 'next/link';
 import { RENTALS_ENABLED } from '@/lib/features';
-import { BrandLoader, DataLoader } from '@/components/app/brand-loader';
+import { DataLoader } from '@/components/app/brand-loader';
 import { IdCardViewer } from '@/components/app/id-card-viewer';
 import { PhotoViewer } from '@/components/app/photo-viewer';
 import { isUsablePhoto } from '@/firebase/kirayabook/storage-service';
@@ -34,7 +35,7 @@ export default function CustomerDetailPage() {
     setIsDeleting(true);
     try {
       await deleteCustomer(customerId);
-      router.push('/kirayabook/customers');
+      backTo(router, '/kirayabook/customers');
     } catch (e) {
       logger.error('Failed to delete customer:', e);
       setError('Failed to delete customer. Please try again.');
@@ -79,15 +80,24 @@ export default function CustomerDetailPage() {
   }, [customerId]);
 
   if (isLoading) {
-    return <BrandLoader label="Loading customer…" />;
+    return (
+      // The header stays while loading, so Back always works.
+      <div className="min-h-screen bg-background">
+        <PageHeader title="Customer" />
+        <DataLoader label="Loading customer…" />
+      </div>
+    );
   }
 
-  if (error) {
-    return <div className="text-center text-base p-10 text-destructive">{error}</div>;
-  }
-
-  if (!customer) {
-    return <div className="text-center text-base p-10 text-muted-foreground">Customer not found.</div>;
+  if (error || !customer) {
+    return (
+      <div className="min-h-screen bg-background">
+        <PageHeader title="Customer" backHref="/kirayabook/customers" />
+        <p className={`p-10 text-center text-base ${error ? 'text-destructive' : 'text-muted-foreground'}`}>
+          {error || 'Customer not found.'}
+        </p>
+      </div>
+    );
   }
 
   const getInitials = (name: string) => {

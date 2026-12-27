@@ -12,6 +12,8 @@ import { InstallBanner } from '@/components/install-banner';
 import { NotificationWatcher } from '@/components/app/notification-watcher';
 import { AppUpdateBanner } from '@/components/app/app-update-banner';
 import { SystemBarsSync } from '@/components/app/system-bars-sync';
+import { ReminderSync } from '@/components/reminders/reminder-sync';
+import { NavTracker } from '@/components/app/nav-tracker';
 import { moduleScript } from '@/modules/module-paths';
 
 export const metadata: Metadata = {
@@ -47,7 +49,7 @@ export default function RootLayout({
       <head>
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
-        <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+Tamil:wght@400;500;600;700&display=swap" rel="stylesheet" />
+        <link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&family=Inter:wght@400;500;600;700&family=Noto+Sans+Tamil:wght@400;500;600;700&display=swap" rel="stylesheet" />
         {/* Apply saved theme and module colour before paint to avoid a flash. */}
         <script
           dangerouslySetInnerHTML={{
@@ -74,6 +76,8 @@ export default function RootLayout({
                 <div id="status-bar-strip" aria-hidden className="pointer-events-none fixed inset-x-0 top-0 z-[60] h-[env(safe-area-inset-top)] bg-[hsl(var(--app-bar))]" />
                 <div aria-hidden className="pointer-events-none fixed inset-x-0 bottom-0 z-[60] h-[env(safe-area-inset-bottom)] bg-[var(--nav-bar-color,hsl(var(--background)))] transition-colors duration-200" />
                 <SystemBarsSync />
+                <NavTracker />
+                <ReminderSync />
                 <NotificationWatcher />
                 <InstallBanner />
                 <AppUpdateBanner />

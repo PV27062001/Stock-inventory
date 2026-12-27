@@ -15,19 +15,20 @@ export function BottomNav() {
   }
 
   return (
-    <nav id="app-bottom-nav" className="fixed bottom-0 left-1/2 z-40 w-full max-w-md -translate-x-1/2 bg-card border-t border-t-border shadow-[0_-2px_10px_rgba(0,0,0,0.2)] pb-[env(safe-area-inset-bottom)]">
-      {/* Material-style bar (as in Amazon / GPay Business): 64px tall, 24px icons, each item an
-          equal-width tap target with side gutters so nothing touches the screen edge. */}
+    <nav id="app-bottom-nav" className="fixed bottom-0 left-1/2 z-40 w-full max-w-md -translate-x-1/2 bg-card pb-[env(safe-area-inset-bottom)]">
+      {/* Material 3 navigation bar (as in GPay / Google apps): 64px tall, 24px icons, each item an
+          equal-width tap target with side gutters. Flat soft grey in v3; the Ledger keeps its white
+          bar with a shadow (globals.css). */}
       <div className="flex items-stretch h-16 px-3">
         {navItems.map((item) => {
           const isActive = pathname === item.href;
           return (
             <Link key={item.href} href={item.href} className="flex flex-1 flex-col items-center justify-center gap-1 text-muted-foreground transition-colors hover:text-foreground">
-              {/* Material 3 active indicator, as in GPay / Google apps. */}
-              <span className={`flex h-8 w-16 items-center justify-center rounded-full transition-colors ${isActive ? 'bg-primary/15' : ''}`}>
-                <item.icon className={`w-6 h-6 ${isActive ? 'text-primary' : ''}`} />
+              {/* Active indicator: the app's soft tint behind the icon. */}
+              <span className={`flex h-8 w-16 items-center justify-center rounded-full transition-colors ${isActive ? 'bg-tint text-tint-foreground' : ''}`}>
+                <item.icon className="w-6 h-6" />
               </span>
-              <span className={`text-xs font-medium ${isActive ? 'text-foreground' : ''}`}>
+              <span className={`text-xs font-semibold ${isActive ? 'text-foreground' : ''}`}>
                 {item.label}
               </span>
             </Link>

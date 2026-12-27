@@ -1,11 +1,7 @@
-
 'use client';
 
 import { useState, useEffect } from 'react';
-import { Plus, Minus, Clock, Pill, Pencil, Trash2 } from 'lucide-react';
-import { Card } from '@/components/ui/card';
-import { Button } from '@/components/ui/button';
-import { Badge } from '@/components/ui/badge';
+import { Plus, Minus, Pencil, Trash2 } from 'lucide-react';
 import { useLanguage } from '@/hooks/use-language';
 import { cn } from '@/lib/utils';
 
@@ -18,11 +14,12 @@ interface InventoryItemProps {
   lowStockThreshold: number;
   lastUpdated: string;
   dosage?: number;
-  onQuantityChange?: (id: string, qty: number) => void;
+  onQuantityChange?: (id: string, qty: number, previous: number) => void;
   onEdit?: (id: string) => void;
   onDelete?: (id: string) => void;
 }
 
+/** One stock row: an `li` for a ListGroup, no card of its own. */
 export function InventoryItem({ id, name, quantity, unit, category, lowStockThreshold, lastUpdated, dosage, onQuantityChange, onEdit, onDelete }: InventoryItemProps) {
   const [currentQty, setCurrentQty] = useState(quantity);
   const { t } = useLanguage();
@@ -36,87 +33,62 @@ export function InventoryItem({ id, name, quantity, unit, category, lowStockThre
 
   const setQty = (next: number) => {
     const q = Math.max(0, next);
+    if (q === currentQty) return;
+    const prev = currentQty;
     setCurrentQty(q);
-    if (id) onQuantityChange?.(id, q);
+    if (id) onQuantityChange?.(id, q, prev);
   };
 
-  return (
-    <Card className="p-4 mb-4 flex items-center justify-between shadow-soft hover:shadow-elevated transition-shadow">
-      <div className="flex min-w-0 flex-1 flex-col gap-1">
-        <div className="flex items-center gap-2">
-          <h4 className="truncate text-lg font-semibold">{name}</h4>
-          {isLowStock && (
-            <Badge variant="destructive" className="bg-brand-orange text-[10px] uppercase font-bold py-0 h-4">
-              {t('lowStock')}
-            </Badge>
-          )}
-        </div>
-        <div className="flex flex-col gap-1 text-muted-foreground text-sm">
-          <div className="flex items-center gap-2">
-            <span>{category}</span>
-            <span className="w-1 h-1 bg-muted-foreground/30 rounded-full" />
-            <div className="flex items-center gap-1">
-              <Clock className="w-3 h-3" />
-              <span>{lastUpdated}</span>
-            </div>
-          </div>
-          {dosage && (
-            <div className="flex items-center gap-1 text-primary font-medium mt-1">
-              <Pill className="w-4 h-4" />
-              <span>{dosage} {t('timesPerDay')}</span>
-            </div>
-          )}
-        </div>
-        <div className="mt-2 flex items-baseline gap-1">
-          <span className={cn("text-xl font-bold", isLowStock ? "text-brand-orange" : "text-primary")}>
-            {currentQty}
-          </span>
-          <span className="text-sm font-medium text-muted-foreground uppercase">{unit}</span>
-        </div>
-      </div>
+  const stepBtn = 'flex h-12 w-12 items-center justify-center rounded-full text-foreground';
+  const initial = (name.trim()[0] || '?').toUpperCase();
 
-      <div className="flex flex-col items-end gap-2">
-        {(onEdit || onDelete) && id && (
-          <div className="flex gap-1">
-            {onEdit && (
-              <button
-                onClick={() => onEdit(id)}
-                aria-label="Edit"
-                className="flex h-9 w-9 items-center justify-center rounded-lg text-muted-foreground hover:bg-secondary"
-              >
-                <Pencil className="h-4 w-4" />
-              </button>
-            )}
-            {onDelete && (
-              <button
-                onClick={() => onDelete(id)}
-                aria-label="Delete"
-                className="flex h-9 w-9 items-center justify-center rounded-lg text-destructive hover:bg-destructive/10"
-              >
-                <Trash2 className="h-4 w-4" />
-              </button>
-            )}
-          </div>
-        )}
-        <Button
-          size="icon"
-          variant="secondary"
-          className="w-12 h-12 rounded-2xl shadow-sm bg-primary/10 text-primary hover:bg-primary/20"
-          onClick={() => setQty(currentQty + 1)}
-          aria-label="Increase"
+  return (
+    <li className="px-4 py-3">
+      <div className="flex min-h-16 items-center gap-3">
+        <span
+          className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-background font-semibold text-muted-foreground"
+          aria-hidden
         >
-          <Plus className="w-6 h-6" />
-        </Button>
-        <Button
-          size="icon"
-          variant="secondary"
-          className="w-12 h-12 rounded-2xl shadow-sm bg-muted text-muted-foreground hover:bg-muted/80"
-          onClick={() => setQty(currentQty - 1)}
-          aria-label="Decrease"
-        >
-          <Minus className="w-6 h-6" />
-        </Button>
+          {initial}
+        </span>
+        <div className="min-w-0 flex-1">
+          <p className="truncate text-base font-semibold">{name}</p>
+          <p className="truncate text-sm text-muted-foreground">
+            {category}
+            {lastUpdated ? ` · ${lastUpdated}` : ''}
+            {dosage ? ` · ${dosage} ${t('timesPerDay')}` : ''}
+          </p>
+          {isLowStock && (
+            <p className="truncate text-sm font-semibold text-warn">{currentQty === 0 ? 'Finished' : t('lowStock')}</p>
+          )}
+        </div>
+        <div className="flex items-center rounded-full bg-background p-0.5">
+          <button onClick={() => setQty(currentQty - 1)} aria-label="Decrease" className={stepBtn}>
+            <Minus className="h-5 w-5" />
+          </button>
+          <span className="min-w-11 text-center text-base font-semibold leading-tight tabular-nums">
+            {currentQty}
+            <span className="block text-xs font-medium text-muted-foreground">{unit}</span>
+          </span>
+          <button onClick={() => setQty(currentQty + 1)} aria-label="Increase" className={cn(stepBtn, 'bg-tint text-tint-foreground')}>
+            <Plus className="h-5 w-5" />
+          </button>
+        </div>
       </div>
-    </Card>
+      {(onEdit || onDelete) && id && (
+        <div className="flex gap-1 pl-[3.25rem]">
+          {onEdit && (
+            <button onClick={() => onEdit(id)} className="flex h-11 items-center gap-1.5 rounded-full px-3 text-sm font-semibold text-primary">
+              <Pencil className="h-4 w-4" aria-hidden /> Edit
+            </button>
+          )}
+          {onDelete && (
+            <button onClick={() => onDelete(id)} className="flex h-11 items-center gap-1.5 rounded-full px-3 text-sm font-semibold text-destructive">
+              <Trash2 className="h-4 w-4" aria-hidden /> Delete
+            </button>
+          )}
+        </div>
+      )}
+    </li>
   );
 }

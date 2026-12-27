@@ -4,6 +4,7 @@ import { logger } from '@/lib/logger';
 import { useState, useEffect, useMemo, Suspense } from 'react';
 import Link from 'next/link';
 import { useParams, useRouter, useSearchParams } from 'next/navigation';
+import { backTo } from '@/lib/nav-stack';
 import { getRental, updateRental, getCustomerById, Rental, Customer } from '@/firebase/kirayabook/firestore-service';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -12,7 +13,7 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { CalendarIcon, ChevronDown, Share2, Printer, ArrowDownCircle, ArrowUpCircle } from 'lucide-react';
 import { format } from 'date-fns';
 import { calcSettlement, clampNonNegative, isRentalClosed } from '@/lib/rental-calculations';
-import { BrandLoader } from '@/components/app/brand-loader';
+import { BrandLoader, DataLoader } from '@/components/app/brand-loader';
 import { LoadingOverlay } from '@/components/app/loading-overlay';
 import { SuccessOverlay } from '@/components/app/success-overlay';
 import { shareBillOnWhatsApp } from '@/lib/bill';
@@ -129,7 +130,13 @@ function CompleteRentalByIdPageContent() {
   };
 
   if (isLoading) {
-    return <BrandLoader label="Loading rental…" />;
+    return (
+      // The header stays while loading, so Back always works.
+      <div className="min-h-screen bg-background">
+        <PageHeader title="Complete Rental" />
+        <DataLoader label="Loading rental…" />
+      </div>
+    );
   }
 
   if (error) {
@@ -149,7 +156,7 @@ function CompleteRentalByIdPageContent() {
         onDone={() => {
           const redirect = success?.redirect;
           setSuccess(null);
-          if (redirect) router.push(redirect);
+          if (redirect) backTo(router, redirect);
         }}
       />
       <PageHeader title="Complete Rental" />

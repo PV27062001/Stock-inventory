@@ -11,6 +11,8 @@ const ATTEMPTS = 4;
 
 type Cache = { ts: number; cuts: PowerCut[] };
 let memory: Cache | null = null;
+// One lookup at a time for the whole page: the panel and the reminder sync share it.
+let inflight: Promise<Cache> | null = null;
 
 function readCache(): Cache | null {
   if (memory) return memory;
@@ -69,13 +71,18 @@ async function lookupCircle(circle: string): Promise<PowerCut[]> {
 /**
  * Planned cuts in the Coimbatore circles from today on, cached for 6 hours on this phone.
  * Circles are looked up one after another to keep the load on the TNPDCL site low.
+ * `enabled: false` makes no lookup (the reminder sync, when power reminders are off).
  */
-export function usePowerCuts() {
+export function usePowerCuts(enabled = true) {
   const [cache, setCache] = useState<Cache | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
 
   const load = useCallback(async (force = false) => {
+    if (!enabled) {
+      setLoading(false);
+      return;
+    }
     const cached = readCache();
     if (cached) setCache(cached);
     if (!force && cached && Date.now() - cached.ts < CACHE_MS) {
@@ -85,27 +92,17 @@ export function usePowerCuts() {
     setLoading(true);
     setError(false);
     try {
-      const all: PowerCut[] = [];
-      for (const c of COIMBATORE_CIRCLES) all.push(...(await lookupCircle(c.code)));
-      const seen = new Set<string>();
-      const cuts = all
-        .filter((c) => {
-          const key = `${c.date}|${c.substation}|${c.location}`;
-          if (seen.has(key)) return false;
-          seen.add(key);
-          return true;
-        })
-        .sort((a, b) => a.date.localeCompare(b.date) || a.from.localeCompare(b.from));
-      const next = { ts: Date.now(), cuts };
-      writeCache(next);
-      setCache(next);
+      inflight ??= fetchAll().finally(() => {
+        inflight = null;
+      });
+      setCache(await inflight);
     } catch (err) {
       logger.error('Loading power cuts failed', err);
       setError(true);
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [enabled]);
 
   useEffect(() => {
     load();
@@ -119,4 +116,21 @@ export function usePowerCuts() {
     error,
     refresh: () => load(true),
   };
+}
+
+async function fetchAll(): Promise<Cache> {
+  const all: PowerCut[] = [];
+  for (const c of COIMBATORE_CIRCLES) all.push(...(await lookupCircle(c.code)));
+  const seen = new Set<string>();
+  const cuts = all
+    .filter((c) => {
+      const key = `${c.date}|${c.substation}|${c.location}`;
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    })
+    .sort((a, b) => a.date.localeCompare(b.date) || a.from.localeCompare(b.from));
+  const next = { ts: Date.now(), cuts };
+  writeCache(next);
+  return next;
 }

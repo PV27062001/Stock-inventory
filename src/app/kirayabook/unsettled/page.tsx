@@ -5,7 +5,7 @@ import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { getAllCustomers, getUnsettledRentals, Customer, Rental } from '@/firebase/kirayabook/firestore-service';
 import { PageHeader } from '@/components/ui/page-header';
-import { BrandLoader } from '@/components/app/brand-loader';
+import { DataLoader } from '@/components/app/brand-loader';
 import Link from 'next/link';
 import { formatMobile } from '@/lib/phone';
 import { Phone, AlertTriangle, CalendarIcon } from 'lucide-react';
@@ -70,7 +70,13 @@ export default function UnsettledPage() {
   }, []);
 
   if (isLoading) {
-    return <BrandLoader />;
+    return (
+      // The header stays while loading, so Back always works.
+      <div className="min-h-screen bg-background">
+        <PageHeader title="Unsettled Accounts" subtitle="Ledger" backHref="/kirayabook" />
+        <DataLoader label="Loading accounts…" />
+      </div>
+    );
   }
 
   // Bucket rentals

@@ -1,4 +1,4 @@
-# 02 · Personal stock
+# 02 · Stock (module id `personal`)
 
 > New session: read `docs/SPEC.md`, then this file (and `03-scanner-and-lookup.md` for scanning).
 > Task: …
@@ -10,7 +10,7 @@ expires, and medicine reminders.
 ## Screens
 | Route | What it does |
 |---|---|
-| `/inventory` | Personal home (`ModuleHeader`: Apps top-left, Settings top-right), with three sections: rates, shutdown news, inventory (`#inventory` opens the list directly). Personal has no bottom nav. |
+| `/inventory` | Stock home (`ModuleHeader`: Apps top-left, Settings top-right): a "N items running low" answer card, search, category chips, then every item in one grey list card (v3: letter avatar, Tamil name, status as coloured text, round − / + stepper with a tinted +). A quantity change or delete shows an Undo bar; a 56px Add button sits bottom-right. No bottom nav. Rates and power news moved to Gold & Power (`/gold-power`, spec 04). |
 | `/add-item` | Add or edit an item. `?id=` edits an existing one. |
 | `/add` | Receipt scan: photo of a bill, read by AI (Genkit + Gemini 2.5 Flash), items added from it. |
 | `/alerts` | Low-stock and today's medicine-reminder alerts. |
@@ -39,7 +39,7 @@ expires, and medicine reminders.
 - `Medicine` items are also the Medicines app's list (09). `/medicines/add` re-exports this form:
   on that path it starts on Medicine, is titled "Add medicine", and returns to `/medicines`.
   Taking a dose in Medicines lowers the item's `quantity` by one.
-- Routes `/inventory`, `/add-item`, `/add` and `/alerts` belong to Personal in
+- Routes `/inventory`, `/add-item`, `/add` and `/alerts` belong to Stock (`personal`) in
   `src/modules/module-paths.ts`. After saving on `/add` or tapping an alert, go to `/inventory`,
   not `/` (which now opens the start app).
 - A save that fails says so and keeps the form filled.

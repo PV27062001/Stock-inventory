@@ -3,17 +3,17 @@
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { ChevronLeft, LayoutGrid, Settings, type LucideIcon } from 'lucide-react';
+import { backTo, previousPath } from '@/lib/nav-stack';
 
 /**
- * The one style for every button on the coloured top bar (SPEC §5 "Top-bar buttons"): 48px tall,
- * a visible white outline, a 24px icon AND a word, so it is easy to see and to understand.
- * `danger` is a solid white button with red text for delete.
+ * The one style for every top-bar button (SPEC §5 "Top-bar buttons"): 48px tall, a 24px icon AND a
+ * word, so it is easy to see and to understand. On the light v3 top it is a soft grey pill; inside
+ * the Ledger's green bar the re-pointed tokens and `.hdr-btn` rules in globals.css keep its white
+ * outline. `danger` is red text for delete (solid white with red text in the Ledger).
  */
 export const headerButtonClass = (danger = false) =>
-  `inline-flex h-12 min-w-12 shrink-0 items-center justify-center gap-1.5 rounded-xl px-3 text-base font-bold transition-all active:scale-95 disabled:opacity-60 [&_svg]:h-6 [&_svg]:w-6 [&_svg]:shrink-0 ${
-    danger
-      ? 'bg-white text-[hsl(0_72%_45%)] hover:bg-white/90'
-      : 'bg-white/20 text-white ring-1 ring-inset ring-white/40 hover:bg-white/30'
+  `hdr-btn inline-flex h-12 min-w-12 shrink-0 items-center justify-center gap-1.5 rounded-full pl-3 pr-4 text-base font-semibold transition-all active:scale-95 disabled:opacity-60 [&_svg]:h-6 [&_svg]:w-6 [&_svg]:shrink-0 ${
+    danger ? 'hdr-btn-danger bg-destructive/10 text-destructive' : 'bg-secondary text-foreground'
   }`;
 
 type HeaderButtonProps = {
@@ -47,13 +47,17 @@ export function HeaderButton({ icon: Icon, label, href, onClick, danger, disable
   );
 }
 
-/** Always top-left. Goes to `href` when given, otherwise one page back (or home when there is no history). */
+/**
+ * Always top-left. Goes one screen back when there is an in-app previous screen (and it is `href`,
+ * when a fixed parent is given); otherwise it replaces this screen with `href`, or home. Never
+ * pushes, so Back can't build a loop that the phone's back key then walks through.
+ */
 export function BackButton({ href }: { href?: string }) {
   const router = useRouter();
   const goBack = () => {
-    if (href) router.push(href);
-    else if (typeof window !== 'undefined' && window.history.length > 1) router.back();
-    else router.push('/');
+    const prev = previousPath();
+    if (!href && prev) router.back();
+    else backTo(router, href || '/');
   };
   return <HeaderButton icon={ChevronLeft} label="Back" onClick={goBack} />;
 }
@@ -72,8 +76,9 @@ export function SettingsButton() {
  * The one top bar for every screen (SPEC §5 Navigation). Row 1: the way out on the left (`nav`:
  * Back on inner screens, Apps on an app's main screens, nothing on the launcher), the screen's own
  * buttons on the right and, with `settings`, Settings last. Row 2: the title on its own line so long
- * names and several buttons always fit at phone width. `children` (such as filter chips) stay
- * pinned inside the bar.
+ * names and several buttons always fit at phone width, with the Tamil subtitle under it and, with
+ * `icon`, the app's icon in a soft tinted circle. `children` (such as filter chips) stay pinned
+ * inside the bar. The bar is the page colour (light top); the Ledger's is green (globals.css).
  */
 export function PageHeader({
   title,
@@ -82,6 +87,7 @@ export function PageHeader({
   nav = 'back',
   settings = false,
   actions,
+  icon: Icon,
   className = '',
   children,
 }: {
@@ -91,11 +97,12 @@ export function PageHeader({
   nav?: 'back' | 'apps' | 'none';
   settings?: boolean;
   actions?: React.ReactNode;
+  icon?: LucideIcon;
   className?: string;
   children?: React.ReactNode;
 }) {
   return (
-    <header className={`sticky top-0 z-20 bg-[hsl(var(--app-bar))] px-4 pb-3 pt-2 text-white shadow-elevated ${className}`}>
+    <header className={`sticky top-0 z-20 bg-[hsl(var(--app-bar))] px-4 pb-3 pt-2 text-foreground ${className}`}>
       <div className="mx-auto max-w-md">
         <div className="flex min-h-12 items-center gap-2">
           {nav === 'back' && <BackButton href={backHref} />}
@@ -107,9 +114,16 @@ export function PageHeader({
             </div>
           )}
         </div>
-        <div className="mt-2 min-w-0">
-          {subtitle && <p className="text-sm font-semibold text-white/80">{subtitle}</p>}
-          <h1 className="truncate text-xl font-bold leading-tight">{title}</h1>
+        <div className="mt-3 flex min-w-0 items-center gap-3">
+          {Icon && (
+            <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-tint text-tint-foreground">
+              <Icon className="h-6 w-6" aria-hidden />
+            </span>
+          )}
+          <div className="min-w-0">
+            <h1 className="truncate text-[1.75rem] font-semibold leading-tight tracking-tight">{title}</h1>
+            {subtitle && <p className="truncate text-sm font-medium text-muted-foreground">{subtitle}</p>}
+          </div>
         </div>
         {children && <div className="mt-3">{children}</div>}
       </div>

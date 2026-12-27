@@ -12,7 +12,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { useMemo } from 'react'; // Import useMemo
 import React from 'react';
-import { BrandLoader } from '@/components/app/brand-loader';
+import { DataLoader } from '@/components/app/brand-loader';
 import { isUsablePhoto } from '@/firebase/kirayabook/storage-service';
 import { PROFESSIONS } from '@/lib/professions';
 import { MobileField } from '@/components/kirayabook/mobile-field';
@@ -114,7 +114,13 @@ export default function EditCustomerPage() {
     : PROFESSIONS;
 
   if (isLoading) {
-    return <BrandLoader label="Loading customer…" />;
+    return (
+      // The header stays while loading, so Back always works.
+      <div className="min-h-screen bg-background">
+        <PageHeader title="Edit Customer" />
+        <DataLoader label="Loading customer…" />
+      </div>
+    );
   }
 
   return (

@@ -12,17 +12,17 @@ banners, and notifications.
 |---|---|
 | `/login` | Google sign-in. Accounts not on the allowlist are signed out again, including after a mobile redirect sign-in. |
 | `/` | Entry point only: redirects to the start app's home (Settings → Start screen), else `/apps`. Shows the brand loader meanwhile. |
-| `/apps` | Apps launcher, "Ink" style (Dec 2026). `data-module="home"`: the bar is ink (`--module-home`, no shadow) and the ink band continues under it with today's date in English and Tamil. **The app that opens first** is an ink card half over the band: a 5px edge and solid icon tile in that app's colour, ★ Opens first, name + Tamil, today's status and a white 56px **Open <app>** button. The other apps are a **2-column grid** of white tiles (≥ 152px, 22px corners, hairline border, quiet shadow): a soft tinted icon (`--icon-<app>`), name 19px, Tamil name, and a status line with a dot (green = done today, orange = still to do, grey = information). With no app chosen there is no card, all five are tiles, and the link reads "Choose an app to open first". "Change which app opens first ›" → `/settings#start-screen`. |
-| `/settings` | Members, language (English/Tamil), profile, start screen (`#start-screen`: Apps screen, then one row per app, the chosen one ticked), notifications, dark mode, logout. |
+| `/apps` | Apps launcher, v3 Google-app style (27 Dec 2026): light top (no coloured bar), Settings top-right, a greeting with the date in English and Tamil, the opens-first card, a **Today** card listing what is left in each app with a round tint icon and a small filled button, and the apps as a **3-column grid of 60px round tinted icons** (`--icon-<app>`) with name, Tamil and one status line. Earlier "Ink" style (superseded): `data-module="home"`: the bar is ink (`--module-home`, no shadow) and the ink band continues under it with today's date in English and Tamil. **The app that opens first** is an ink card half over the band: a 5px edge and solid icon tile in that app's colour, ★ Opens first, name + Tamil, today's status and a white 56px **Open <app>** button. The other apps are a **2-column grid** of white tiles (≥ 152px, 22px corners, hairline border, quiet shadow): a soft tinted icon (`--icon-<app>`), name 19px, Tamil name, and a status line with a dot (green = done today, orange = still to do, grey = information). With no app chosen there is no card, all six are tiles, and the link reads "Choose an app to open first". "Change which app opens first ›" → `/settings#start-screen`. |
+| `/settings` | Members, language (English/Tamil), profile, start screen (`#start-screen`: Apps screen, then one row per app, the chosen one ticked), a Reminders row to `/settings/reminders`, notifications, dark mode, logout. v3 look: grey rounded-3xl groups, 40px round icon rows, sentence-case labels, pill language and start-screen choices (selected = tint), Logout as an outline pill. |
 | `/ledger` | Redirects to `/kirayabook`. |
 
 ## Key files
 - `src/modules/registry.ts`: `MODULES` (id, name, Tamil name, description, icon, `colorVar`,
-  `homePath`, bottom-nav `tabs`) and `getModule`. Launcher order: Personal, Medicines, Milk, Money,
+  `homePath`, bottom-nav `tabs`) and `getModule`. Launcher order: Stock (id `personal`), Gold & Power (`goldpower`), Medicines, Milk, Money,
   Ledger. Money has tabs Month / Bills; Ledger's Rentals tab appears only when `RENTALS_ENABLED`.
-- `src/components/apps/shared.tsx`: pieces shared by Medicines, Milk and Money (`NumberDialog`: a bottom sheet with the on-screen `Keypad`; `useUndo`: the Saved bar with Undo; `StatusBadge`; `Bi` English + Tamil label; `MonthSwitcher`, `StatTile`, `LoadingNote`, `ErrorNote`, `fieldClass`).
+- `src/components/apps/shared.tsx`: pieces shared by Stock, Medicines, Milk, Money and Gold & Power, in the v3 look (`pill`, `chip`, `cardClass`, `IconBadge` 40px circle with a `tint` tone) (see SPEC §5; `feedback.tsx` adds `DoneScreen` and a `useUndo` returning `{show, bar}`) (`NumberDialog`: a bottom sheet with the on-screen `Keypad`; `useUndo`: the Saved bar with Undo; `StatusBadge`; `Bi` English + Tamil label; `MonthSwitcher`, `StatTile`, `LoadingNote`, `ErrorNote`, `fieldClass`).
   `src/lib/dates.ts`: local-time day/month keys (never `toISOString`, which is UTC) and ₹ format.
-- `src/components/apps/use-today-status.ts`: each tile's line for today, loaded per app so one failure never blocks the rest: Milk (today's litres / "Not entered today"), Medicines (doses left and the next time, or all taken; shares `src/lib/medicine-doses.ts` with the Medicines app), Money (spent today), Personal (items at or below their low-stock alert), Ledger (customer count via `countCustomers`, a count-only query, no photos downloaded).
+- `src/components/apps/use-today-status.ts`: each tile's line for today, loaded per app so one failure never blocks the rest: Milk (today's litres / "Not entered today"), Medicines (doses left and the next time, or all taken; shares `src/lib/medicine-doses.ts` with the Medicines app), Money (spent today), Stock (items at or below their low-stock alert; Gold & Power has no status line yet), Ledger (customer count via `countCustomers`, a count-only query, no photos downloaded).
 - `src/modules/module-paths.ts`: which route prefixes belong to which app (`moduleIdForPath`); `dataModuleForPath` adds `home` for `/apps` (`HOME_PREFIXES`); and
   `moduleScript()`, the same rule as head-script source. No React, so the layout can use it.
 - `src/app/layout.tsx`: root layout. A head script (built from `moduleScript()`) sets
@@ -66,7 +66,8 @@ banners, and notifications.
 ## Verify
 - Last run (19 Nov 2026, production build, headless Chrome): 12 routes x 360 and 393px x light and
   dark x top and scrolled, 0 problems. Launcher: Settings only, 2 tiles at least 96px, no cut
-  text. App main screens: Apps first, Settings last. Inner screens: Back first, no Apps. Bar
+  text. App main screens: Apps first, Settings last. Inner screens: Back first, no Apps. Back logic and
+  `backTo` live in `src/lib/nav-stack.ts` (SPEC §5); Milk home uses `ModuleHeader` like the other apps. Bar
   buttons 48px, no overlap, no horizontal scroll, sticky header at 0, bar = module colour = status
   strip, bottom nav only on Ledger. Start page: 8 saved values land on the right screen. Flow:
   tile → app, Apps → launcher, Change → Settings start screen in view, choosing Ledger saves it

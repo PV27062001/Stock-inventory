@@ -2,47 +2,32 @@
 
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
+import { Plus, Search, Package, List, ScanBarcode } from 'lucide-react';
 import { useLanguage } from '@/hooks/use-language';
-import { Card } from '@/components/ui/card';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { InventoryItem } from '@/components/ui/inventory-item';
-import { ShoppingCart, Pill, Carrot, Coffee, Package, Search, WalletCards, Coins, Zap, Plus } from 'lucide-react';
-import { Input } from '@/components/ui/input';
 import { useInventory } from '@/firebase/firestore/use-inventory';
 import { ModuleHeader } from '@/components/ui/module-header';
-import { GoldSilverRates } from '@/components/app/gold-silver-rates';
-import { ShutdownInfo } from '@/components/app/shutdown-info';
-import { DataLoader } from '@/components/app/brand-loader';
+import { useUndo } from '@/components/apps/feedback';
+import { Hero, ListGroup, EmptyState, LoadingNote, chip, fieldClass, pill } from '@/components/apps/shared';
 import type { InventoryItem as InventoryItemType } from '@/types';
 
+const CATEGORIES = [
+  { id: 'all', en: 'All', ta: 'அனைத்தும்' },
+  { id: 'groceries', en: 'Groceries', ta: 'மளிகை' },
+  { id: 'medicines', en: 'Medicines', ta: 'மருந்துகள்' },
+  { id: 'veggies', en: 'Vegetables', ta: 'காய்கறி' },
+  { id: 'kitchen', en: 'Kitchen', ta: 'சமையலறை' },
+];
+
+/** Stock home: the answer card (how many items are running low), then every item in one card. */
 export default function InventoryPage() {
   const { t } = useLanguage();
   const router = useRouter();
-  const { items, loading, updateItem, deleteItem } = useInventory();
+  const { items, loading, addItem, updateItem, deleteItem } = useInventory();
   const [search, setSearch] = useState('');
-  const [section, setSection] = useState<'rates' | 'shutdown' | 'inventory'>('rates');
-
-  // Open the Inventory section directly when linked with #inventory (e.g. after adding an item).
-  useEffect(() => {
-    if (typeof window !== 'undefined' && window.location.hash === '#inventory') {
-      setSection('inventory');
-    }
-  }, []);
-
-  const sections = [
-    { id: 'rates' as const, label: 'Gold & Silver', icon: Coins },
-    { id: 'shutdown' as const, label: 'Shutdown', icon: Zap },
-    { id: 'inventory' as const, label: 'Inventory', icon: Package },
-  ];
-
-  const categories = [
-    { id: 'all', name: t('totalItems'), icon: Package },
-    { id: 'groceries', name: t('groceries'), icon: ShoppingCart },
-    { id: 'medicines', name: t('medicines'), icon: Pill },
-    { id: 'veggies', name: t('vegetables'), icon: Carrot },
-    { id: 'kitchen', name: t('kitchen'), icon: Coffee },
-  ];
+  const [tab, setTab] = useState('all');
+  const undo = useUndo();
 
   const formatUpdated = (ts: InventoryItemType['purchaseDate']) => {
     const d = ts && typeof (ts as { toDate?: () => Date }).toDate === 'function'
@@ -51,10 +36,9 @@ export default function InventoryPage() {
     return d ? d.toLocaleDateString() : '';
   };
 
-  const matchesCategory = (item: InventoryItemType, tab: string) => {
+  const matchesCategory = (item: InventoryItemType, id: string) => {
     const c = (item.category || '').toLowerCase();
-    switch (tab) {
-      case 'all': return true;
+    switch (id) {
       case 'groceries': return c.startsWith('grocer');
       case 'medicines': return c.startsWith('medicin');
       case 'veggies': return c.startsWith('veg');
@@ -63,128 +47,105 @@ export default function InventoryPage() {
     }
   };
 
-  const visibleItems = (tab: string) =>
-    items.filter(
-      (i) =>
-        matchesCategory(i, tab) &&
-        (!search || i.name.toLowerCase().includes(search.toLowerCase())),
-    );
+  const low = items.filter((i) => i.quantity <= (i.lowStockThreshold ?? 0)).length;
+  const list = items.filter(
+    (i) => matchesCategory(i, tab) && (!search || i.name.toLowerCase().includes(search.toLowerCase())),
+  );
 
-
-  const handleQtyChange = (id: string, qty: number) => {
+  const handleQtyChange = (id: string, qty: number, previous: number) => {
     updateItem(id, { quantity: qty }).catch(() => {});
+    const name = items.find((i) => i.id === id)?.name ?? 'Item';
+    undo.show(`${name}: ${previous} → ${qty}`, () => updateItem(id, { quantity: previous }).catch(() => {}));
   };
+
   const handleDeleteItem = (id: string) => {
-    if (window.confirm('Delete this item?')) deleteItem(id).catch(() => {});
-  };
-  const handleEditItem = (id: string) => {
-    router.push(`/add-item?id=${id}`);
+    const item = items.find((i) => i.id === id);
+    if (!item) return;
+    deleteItem(id).catch(() => {});
+    undo.show(`${item.name} deleted`, async () => {
+      // eslint-disable-next-line @typescript-eslint/no-unused-vars
+      const { id: _id, purchaseDate: _p, userId: _u, ...rest } = item;
+      await addItem(rest).catch(() => {});
+    });
   };
 
   return (
-    <main className="min-h-screen bg-background text-foreground">
-      <ModuleHeader title="Personal" subtitle="Your dashboard" />
+    <main className="min-h-screen bg-background pb-32 text-foreground">
+      <ModuleHeader title="Stock" subtitle="வீட்டு பொருட்கள்" />
 
-      <section className="mx-auto max-w-6xl space-y-6 p-4">
-        {/* Section selector */}
-        <div className="grid grid-cols-3 gap-2 rounded-2xl border border-border bg-background p-1.5">
-          {sections.map((s) => (
-            <button
-              key={s.id}
-              onClick={() => setSection(s.id)}
-              className={`flex flex-col items-center justify-center gap-1 rounded-xl py-3 text-sm font-semibold transition-colors ${
-                section === s.id ? 'bg-primary text-primary-foreground shadow' : 'text-muted-foreground'
-              }`}
-            >
-              <s.icon className="h-5 w-5" />
-              {s.label}
+      <section className="mx-auto max-w-2xl space-y-4 p-4">
+        <Hero
+          eyebrow="At home · வீட்டில்"
+          title={loading ? '…' : low === 0 ? 'All stocked' : `${low} running out`}
+          subtitle={loading ? undefined : low === 0 ? 'எல்லாம் இருப்பு உள்ளது' : 'குறைவாக உள்ள பொருட்கள்'}
+        >
+          <div className="grid grid-cols-2 gap-2">
+            <Link href="/alerts" className={pill('filled')}>
+              <List className="h-5 w-5" aria-hidden /> To buy · வாங்க
+            </Link>
+            <Link href="/add-item" className={pill('tonal')}>
+              <ScanBarcode className="h-5 w-5" aria-hidden /> Scan · ஸ்கேன்
+            </Link>
+          </div>
+        </Hero>
+
+        <div className="relative">
+          <Search className="pointer-events-none absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-muted-foreground" aria-hidden />
+          <input
+            className={`${fieldClass} pl-12`}
+            placeholder={t('search')}
+            aria-label={t('search')}
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+          />
+        </div>
+
+        <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 no-scrollbar">
+          {CATEGORIES.map((c) => (
+            <button key={c.id} onClick={() => setTab(c.id)} aria-pressed={tab === c.id} className={`${chip(tab === c.id)} whitespace-nowrap rounded-full`}>
+              {c.en} · {c.ta}
             </button>
           ))}
         </div>
 
-        {section === 'rates' && <GoldSilverRates />}
-        {section === 'shutdown' && <ShutdownInfo />}
-
-        {section === 'inventory' && (
-          <>
-            <div className="relative">
-              <Search className="absolute left-4 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground" />
-              <Input
-                className="h-12 rounded-xl border border-border bg-card pl-12 text-base text-foreground shadow-sm placeholder:text-muted-foreground"
-                placeholder={t('search')}
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
+        {loading ? (
+          <LoadingNote label={t('loading')} />
+        ) : list.length === 0 ? (
+          <EmptyState icon={Package} title={t('noItems')} text="Add your first item. · முதல் பொருளை சேர்." action={{ label: `+ ${t('addItem')}`, href: '/add-item' }} />
+        ) : (
+          <ListGroup>
+            {list.map((item) => (
+              <InventoryItem
+                key={item.id}
+                id={item.id}
+                name={item.name}
+                quantity={item.quantity}
+                unit={item.unit || 'units'}
+                category={item.category}
+                lowStockThreshold={item.lowStockThreshold ?? 0}
+                lastUpdated={formatUpdated(item.purchaseDate)}
+                dosage={item.dosage}
+                onQuantityChange={handleQtyChange}
+                onEdit={(id) => router.push(`/add-item?id=${id}`)}
+                onDelete={handleDeleteItem}
               />
-            </div>
-
-            <Tabs defaultValue="all" className="w-full">
-              <div className="-mx-4 overflow-x-auto px-4 pb-1 no-scrollbar">
-                <TabsList className="inline-flex h-auto gap-2 bg-transparent p-0">
-                  {categories.map((cat) => (
-                    <TabsTrigger
-                      key={cat.id}
-                      value={cat.id}
-                      className="flex h-10 items-center gap-1.5 whitespace-nowrap rounded-full border border-border bg-card px-4 text-sm font-medium text-muted-foreground shadow-sm transition-all data-[state=active]:bg-primary data-[state=active]:text-primary-foreground"
-                    >
-                      <cat.icon className="h-4 w-4" />
-                      {cat.name}
-                    </TabsTrigger>
-                  ))}
-                </TabsList>
-              </div>
-
-              {categories.map((cat) => {
-                const list = visibleItems(cat.id);
-                return (
-                  <TabsContent key={cat.id} value={cat.id} className="mt-4">
-                    {loading ? (
-                      <p className="py-16 text-center text-muted-foreground">{t('loading')}</p>
-                    ) : list.length === 0 ? (
-                      <div className="py-16 text-center">
-                        <p className="text-base text-muted-foreground">{t('noItems')}</p>
-                        <Link href="/add-item" className="mt-2 inline-block text-primary">+ {t('addItem')}</Link>
-                      </div>
-                    ) : (
-                      <div className="space-y-4">
-                        {list.map((item) => (
-                          <InventoryItem
-                            key={item.id}
-                            id={item.id}
-                            name={item.name}
-                            quantity={item.quantity}
-                            unit={item.unit || 'units'}
-                            category={item.category}
-                            lowStockThreshold={item.lowStockThreshold ?? 0}
-                            lastUpdated={formatUpdated(item.purchaseDate)}
-                            dosage={item.dosage}
-                            onQuantityChange={handleQtyChange}
-                            onEdit={handleEditItem}
-                            onDelete={handleDeleteItem}
-                          />
-                        ))}
-                      </div>
-                    )}
-                  </TabsContent>
-                );
-              })}
-            </Tabs>
-          </>
+            ))}
+          </ListGroup>
         )}
       </section>
 
-      {section === 'inventory' && (
-        <div className="pointer-events-none fixed bottom-[calc(1rem+env(safe-area-inset-bottom))] left-1/2 z-40 w-full max-w-md -translate-x-1/2 px-4">
-          <div className="flex justify-end">
-            <Link
-              href="/add-item"
-              aria-label={t('addItem')}
-              className="pointer-events-auto flex h-14 w-14 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-elevated transition-transform active:scale-95"
-            >
-              <Plus className="h-6 w-6" />
-            </Link>
-          </div>
+      <div className="pointer-events-none fixed bottom-[calc(1rem+env(safe-area-inset-bottom))] left-1/2 z-40 w-full max-w-md -translate-x-1/2 px-4">
+        <div className="flex justify-end">
+          <Link
+            href="/add-item"
+            aria-label={t('addItem')}
+            className={`${pill('filled', 'lg')} pointer-events-auto`}
+          >
+            <Plus className="h-6 w-6" aria-hidden /> Add item · சேர்
+          </Link>
         </div>
-      )}
+      </div>
+      {undo.bar}
     </main>
   );
 }

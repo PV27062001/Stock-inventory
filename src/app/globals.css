@@ -36,6 +36,7 @@
     --module-medicines: 345 70% 42%; /* rose */
     --module-milk: 192 85% 30%;     /* teal */
     --module-money: 262 52% 47%;    /* purple */
+    --module-goldpower: 30 70% 32%; /* amber-brown */
     /* The Apps launcher's ink: its top bar and opens-first card. */
     --module-home: 222 30% 15%;
     /* App colours for icons on cards: the app colour in light, a lighter one in dark (see .dark). */
@@ -44,6 +45,7 @@
     --icon-medicines: var(--module-medicines);
     --icon-milk: var(--module-milk);
     --icon-money: var(--module-money);
+    --icon-goldpower: var(--module-goldpower);
     /* Status text and tints (Taken, Paid, Due). Both pass 4.5:1 on cards in their theme. */
     --ok: 137 65% 30%;
     --warn: 32 95% 38%;
@@ -66,14 +68,44 @@
   :root[data-module='money'] {
     --app-bar: var(--module-money);
   }
+  :root[data-module='goldpower'] {
+    --app-bar: var(--module-goldpower);
+  }
   /* Inside Medicines, Milk and Money, buttons and selections take the app's own colour (like
      Material You), lighter in dark mode so they stay readable on the dark background. */
   :root[data-module='medicines'] { --primary: var(--module-medicines); --ring: var(--module-medicines); }
   :root[data-module='milk'] { --primary: var(--module-milk); --ring: var(--module-milk); }
   :root[data-module='money'] { --primary: var(--module-money); --ring: var(--module-money); }
-  :root.dark[data-module='medicines'] { --primary: 345 75% 64%; --ring: 345 75% 64%; }
-  :root.dark[data-module='milk'] { --primary: 190 72% 48%; --ring: 190 72% 48%; }
-  :root.dark[data-module='money'] { --primary: 262 72% 72%; --ring: 262 72% 72%; }
+  :root[data-module='goldpower'] { --primary: var(--module-goldpower); --ring: var(--module-goldpower); }
+  /* Dark mode lightens the app colour, so text on it is dark ink (white would be under 4.5:1). */
+  :root.dark[data-module='goldpower'] { --primary: 32 80% 52%; --ring: 32 80% 52%; --primary-foreground: 222 30% 10%; }
+  :root.dark[data-module='medicines'] { --primary: 345 75% 64%; --ring: 345 75% 64%; --primary-foreground: 222 30% 10%; }
+  :root.dark[data-module='milk'] { --primary: 190 72% 48%; --ring: 190 72% 48%; --primary-foreground: 222 30% 10%; }
+  :root.dark[data-module='money'] { --primary: 262 72% 72%; --ring: 262 72% 72%; --primary-foreground: 222 30% 10%; }
+
+  /* v3, Google-app style (SPEC §5 "Look"): every screen except the Ledger has a LIGHT top. The page
+     colour runs up under the status bar (the APK picks dark status icons by luminance, see
+     SystemBarsPlugin), cards are soft grey with no border, and the app colour shows only as the
+     filled button (--primary) and a soft tint (--tint: icon circles, tonal buttons, the selected
+     tab and chip). The Ledger keeps its green bar and white cards. */
+  :root:not([data-module='ledger']) {
+    --background: 0 0% 100%;
+    --card: 216 25% 96%;            /* #F2F4F7 */
+    --popover: 0 0% 100%;
+    --secondary: 216 25% 96%;
+    --muted: 216 25% 96%;
+    --border: 216 12% 89%;
+    --input: 216 12% 80%;
+    --app-bar: var(--background);
+  }
+  :root { --tint: 217 92% 91%; --tint-foreground: 216 87% 15%; }
+  :root[data-module='home'] { --tint: 216 9% 92%; --tint-foreground: 0 0% 12%; }
+  :root[data-module='medicines'] { --tint: 351 100% 93%; --tint-foreground: 339 100% 12%; }
+  :root[data-module='milk'] { --tint: 193 71% 88%; --tint-foreground: 194 100% 8%; }
+  :root[data-module='money'] { --tint: 265 100% 93%; --tint-foreground: 262 100% 18%; }
+  :root[data-module='goldpower'] { --tint: 28 100% 87%; --tint-foreground: 30 100% 9%; }
+  /* The Ledger's selected tab stays as it was: a 15% wash of the blue primary. */
+  :root[data-module='ledger'] { --tint: 214 82% 51% / 0.15; --tint-foreground: 214 82% 51%; }
   .dark {
     --module-home: 224 26% 13%;
     --icon-personal: 214 90% 66%;
@@ -81,6 +113,7 @@
     --icon-medicines: 345 75% 68%;
     --icon-milk: 190 72% 55%;
     --icon-money: 262 72% 76%;
+    --icon-goldpower: 36 85% 60%;
     --ok: 137 55% 48%;
     --warn: 38 92% 55%;
     --background: 222 18% 11%;
@@ -103,6 +136,28 @@
     --input: 222 14% 24%;
     --ring: 214 90% 60%;
   }
+  /* v3 dark: Google's dark greys. After `.dark` and more specific than the light v3 block. */
+  :root.dark:not([data-module='ledger']) {
+    --background: 240 3% 8%;        /* #131314 */
+    --card: 220 5% 12%;             /* #1E1F21 */
+    --popover: 220 5% 12%;
+    --secondary: 220 5% 17%;
+    --muted: 220 5% 17%;
+    --border: 220 5% 21%;
+    --input: 220 5% 32%;
+    --tint: 217 90% 33%;
+    --tint-foreground: 217 92% 91%;
+  }
+  /* The blue apps (Stock, Settings, sign-in) also lighten their primary in dark, with dark ink on it. */
+  :root.dark:not([data-module]),
+  :root.dark[data-module='home'],
+  :root.dark[data-module='personal'] { --primary: 217 92% 83%; --ring: 217 92% 83%; --primary-foreground: 220 77% 23%; }
+  :root.dark[data-module='home'] { --tint: 225 3% 24%; --tint-foreground: 0 0% 89%; }
+  :root.dark[data-module='medicines'] { --tint: 342 65% 29%; --tint-foreground: 351 100% 93%; }
+  :root.dark[data-module='milk'] { --tint: 191 100% 19%; --tint-foreground: 193 71% 88%; }
+  :root.dark[data-module='money'] { --tint: 260 53% 35%; --tint-foreground: 265 100% 93%; }
+  :root.dark[data-module='goldpower'] { --tint: 34 100% 21%; --tint-foreground: 28 100% 87%; }
+  :root.dark[data-module='ledger'] { --tint: 214 90% 60% / 0.15; --tint-foreground: 214 90% 60%; }
 }
 
 @layer base {
@@ -136,10 +191,20 @@
   }
 }
 
-/* Every screen's top app bar is the brand colour, joined to the status bar, so the phone's own
-   icons always sit on a dark bar. Re-pointing the theme tokens here recolours whatever each page
-   put inside its bar. The border is an extra band of the inset height below the status bar. */
+/* v3: the page font (Figtree, close to Google Sans) and no background wash, outside the Ledger. */
+:root:not([data-module='ledger']) body {
+  font-family: 'Figtree', 'Noto Sans Tamil', sans-serif;
+  background-image: none;
+}
+
+/* The top bar joins the status bar: the border is an extra band of the inset height. Outside the
+   Ledger --app-bar is the page colour, so the top is light (dark in dark mode). */
 header.sticky {
+  border-top: env(safe-area-inset-top) solid hsl(var(--app-bar));
+}
+/* The Ledger keeps its green brand bar with white status icons. Re-pointing the theme tokens here
+   recolours whatever its pages put inside the bar. */
+:root[data-module='ledger'] header.sticky {
   --card: var(--app-bar);
   --card-foreground: 0 0% 100%;
   --background: var(--app-bar);
@@ -155,11 +220,44 @@ header.sticky {
   --input: 0 0% 100% / 0.5;
   --destructive: 0 0% 100%;
   color: hsl(var(--foreground));
-  border-top: env(safe-area-inset-top) solid hsl(var(--card));
+  box-shadow: 0 4px 12px rgb(0 0 0 / 0.15);
+}
+/* Ledger top-bar buttons keep their white outline, squarer corners and the solid white Delete. */
+:root[data-module='ledger'] header.sticky .hdr-btn {
+  border-radius: 0.75rem;
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.4);
+}
+:root[data-module='ledger'] header.sticky .hdr-btn-danger {
+  background: #fff;
+  color: hsl(0 72% 45%);
+  box-shadow: none;
+}
+/* The Ledger's bottom bar keeps its white background and shadow; v3 apps use a flat grey bar. */
+:root[data-module='ledger'] #app-bottom-nav {
+  border-top: 1px solid hsl(var(--border));
+  box-shadow: 0 -2px 10px rgb(0 0 0 / 0.2);
 }
 
 .safe-bottom {
   padding-bottom: env(safe-area-inset-bottom);
+}
+
+/* Draw-in tick of the shared DoneScreen (src/components/apps/feedback.tsx). */
+.done-tick {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  animation: done-tick 0.45s ease-out 0.1s forwards;
+}
+@keyframes done-tick {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .done-tick {
+    animation: none;
+    stroke-dashoffset: 0;
+  }
 }
 
 /* Printable A5 rental bill (see src/components/kirayabook/printable-bill.tsx). */

@@ -5,7 +5,8 @@ import Link from 'next/link';
 import { ChevronRight, Plus, Receipt, Trash2 } from 'lucide-react';
 import { ModuleHeader } from '@/components/ui/module-header';
 import { withAuth } from '@/components/Auth/with-auth';
-import { Bi, ErrorNote, IconBadge, ListGroup, LoadingNote, MonthSwitcher, useUndo } from '@/components/apps/shared';
+import { ErrorNote, IconBadge, ListGroup, LoadingNote, MonthSwitcher, Section, cardClass, pill } from '@/components/apps/shared';
+import { useUndo } from '@/components/apps/feedback';
 import { DaySheet, MoneyCalendar } from '@/components/apps/money-calendar';
 import { useAuthUser } from '@/firebase/auth/use-auth-user';
 import {
@@ -32,7 +33,7 @@ function MoneyPage() {
   const [payments, setPayments] = useState<BillPayment[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
-  const { show, bar } = useUndo({ aboveNav: true });
+  const { show, bar } = useUndo();
   const [openDay, setOpenDay] = useState<string | null>(null);
   const today = dayKey();
   const isNow = month === monthKey();
@@ -74,7 +75,7 @@ function MoneyPage() {
     show(`${rupees(amount)} ${l.en} saved`, async () => {
       await deleteMoneyEntry(user.uid, id);
       setEntries((prev) => prev.filter((e) => e.id !== id));
-    }, l.ta ? `${l.ta} சேமித்தது` : undefined);
+    });
   }, [user, show]);
 
   const totals = useMemo(() => {
@@ -107,7 +108,7 @@ function MoneyPage() {
         const { id: _old, month: _m, ...rest } = entry;
         const id = await addMoneyEntry(user.uid, rest);
         setEntries((prev) => [...prev, { ...entry, id }].sort((a, b) => b.date.localeCompare(a.date)));
-      }, 'நீக்கப்பட்டது');
+      });
     } catch (err) {
       logger.error('Deleting money entry failed', err);
       setError('Not deleted. Check the internet connection and try again.');
@@ -124,7 +125,7 @@ function MoneyPage() {
       show(`${l.en} changed to ${rupees(amount)}`, async () => {
         await updateMoneyEntry(user.uid, entry.id, { amount: entry.amount });
         setEntries((prev) => prev.map((e) => (e.id === entry.id ? { ...e, amount: entry.amount } : e)));
-      }, 'மாற்றப்பட்டது');
+      });
     } catch (err) {
       logger.error('Changing money entry failed', err);
       setError('Not changed. Check the internet connection and try again.');
@@ -133,11 +134,48 @@ function MoneyPage() {
 
   const monthName = monthLabel(month).split(' ')[0];
 
+  const todayEntries = entries.filter((e) => e.date === today);
+  const todayNet = todayEntries.reduce((s, e) => s + (e.type === 'income' ? e.amount : -e.amount), 0);
+  const byCategory = useMemo(() => {
+    const m = new Map<string, number>();
+    for (const e of entries) if (e.type === 'expense') m.set(e.category, (m.get(e.category) ?? 0) + e.amount);
+    return [...m.entries()].sort((a, b) => b[1] - a[1]);
+  }, [entries]);
+
+  const entryRow = (e: MoneyEntry, showDate: boolean) => {
+    const l = moneyLabel(e.type, e.category);
+    return (
+      <li key={e.id} className="flex min-h-16 items-center gap-3 py-2 pl-4 pr-2">
+        <IconBadge icon={l.icon} tone="muted" />
+        <span className="min-w-0 flex-1">
+          <span className="block truncate font-semibold">{l.en}</span>
+          <span className="block truncate text-sm text-muted-foreground">
+            {l.ta}
+            {showDate ? `${l.ta ? ' · ' : ''}${e.date === today ? 'Today' : dayLabel(e.date)}` : ''}
+            {e.note ? ` · ${e.note}` : ''}
+          </span>
+        </span>
+        <span className={`shrink-0 font-semibold tabular-nums ${e.type === 'income' ? 'text-ok' : ''}`}>
+          {e.type === 'income' ? '+' : '−'}
+          {rupees(e.amount)}
+        </span>
+        <button
+          type="button"
+          onClick={() => remove(e)}
+          className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full text-muted-foreground active:bg-background"
+          aria-label={`Delete ${e.category} ${rupees(e.amount)}`}
+        >
+          <Trash2 className="h-5 w-5" aria-hidden />
+        </button>
+      </li>
+    );
+  };
+
   return (
     <div className="min-h-screen bg-background text-foreground">
       <ModuleHeader title="Money" subtitle="வரவு செலவு" />
 
-      <main className="mx-auto max-w-md space-y-4 p-4 pb-32 text-lg">
+      <main className="mx-auto max-w-md space-y-5 p-4 pb-32 text-lg">
         <MonthSwitcher month={month} onChange={setMonth} />
         {error && <ErrorNote message={error} onRetry={load} />}
 
@@ -145,54 +183,84 @@ function MoneyPage() {
           <LoadingNote />
         ) : (
           <>
+            <section aria-label="Month summary" className={`${cardClass} p-5`}>
+              <p className="text-sm font-medium text-muted-foreground">Spent in {monthName} · செலவு</p>
+              <p className="mt-1 text-[2.5rem] font-semibold leading-tight tracking-tight tabular-nums">{rupees(totals.spent)}</p>
+              {isNow && <p className="text-sm text-muted-foreground">{rupees(totals.spentToday)} today</p>}
+              <div className="mt-4 grid grid-cols-2 gap-3">
+                <p className="rounded-2xl bg-background p-3">
+                  <span className="block text-sm text-muted-foreground">Came in · வரவு</span>
+                  <span className="text-lg font-semibold tabular-nums text-ok">{rupees(totals.income)}</span>
+                </p>
+                <p className="rounded-2xl bg-background p-3">
+                  <span className="block text-sm text-muted-foreground">{balance >= 0 ? 'Left · மீதம்' : 'Over · அதிகம்'}</span>
+                  <span className={`text-lg font-semibold tabular-nums ${balance < 0 ? 'text-destructive' : ''}`}>
+                    {balance < 0 ? '−' : ''}
+                    {rupees(Math.abs(balance))}
+                  </span>
+                </p>
+              </div>
+            </section>
+
             <div className="grid grid-cols-2 gap-3">
-              <div className="rounded-3xl bg-card p-4 shadow-soft ring-1 ring-border/60">
-                <p className="text-base text-muted-foreground">{isNow ? 'Spent today' : 'Came in'}</p>
-                <p className="text-[1.75rem] font-bold leading-tight tabular-nums">{rupees(isNow ? totals.spentToday : totals.income)}</p>
-              </div>
-              <div className="rounded-3xl bg-card p-4 shadow-soft ring-1 ring-border/60">
-                <p className="text-base text-muted-foreground">Spent in {monthName}</p>
-                <p className="text-[1.75rem] font-bold leading-tight tabular-nums">{rupees(totals.spent)}</p>
-              </div>
+              <Link href={`/money/add?type=expense&month=${month}`} className={`${pill('filled', 'lg')} px-3`}>
+                <Plus className="h-5 w-5" aria-hidden />
+                Spent · செலவு
+              </Link>
+              <Link href={`/money/add?type=income&month=${month}`} className={`${pill('tonal', 'lg')} px-3`}>
+                <Plus className="h-5 w-5" aria-hidden />
+                Came in · வரவு
+              </Link>
             </div>
 
-            <p className="px-1 text-base">
-              <span className="text-muted-foreground">Came in </span>
-              <b className="text-ok tabular-nums">{rupees(totals.income)}</b>
-              <span className="text-muted-foreground"> · {balance >= 0 ? 'Left ' : 'Over by '}</span>
-              <b className={`tabular-nums ${balance >= 0 ? '' : 'text-destructive'}`}>{rupees(Math.abs(balance))}</b>
-            </p>
+            {isNow && (
+              <section aria-labelledby="today">
+                <div className="mb-2 flex min-h-11 items-center justify-between gap-2 px-1">
+                  <h2 id="today" className="text-base font-semibold">
+                    Today · இன்று
+                  </h2>
+                  {todayEntries.length > 0 && (
+                    <span className={`text-base font-semibold tabular-nums ${todayNet < 0 ? '' : 'text-ok'}`}>
+                      {todayNet < 0 ? '−' : '+'}
+                      {rupees(Math.abs(todayNet))}
+                    </span>
+                  )}
+                </div>
+                {todayEntries.length === 0 ? (
+                  <p className={`${cardClass} p-5 text-base text-muted-foreground`}>Nothing entered today. Use Spent above.</p>
+                ) : (
+                  <ListGroup>{todayEntries.map((e) => entryRow(e, false))}</ListGroup>
+                )}
+              </section>
+            )}
 
-            <Link
-              href={`/money/add?type=expense&month=${month}`}
-              className="flex h-20 w-full items-center justify-center gap-3 rounded-2xl bg-primary text-[1.375rem] font-bold text-primary-foreground shadow-md active:scale-[0.99]"
-            >
-              <Plus className="h-8 w-8" aria-hidden />
-              <Bi en="Add spending" ta="செலவு சேர்" className="items-start" />
-            </Link>
-            <Link
-              href={`/money/add?type=income&month=${month}`}
-              className="flex min-h-14 w-full items-center justify-center gap-2 rounded-2xl bg-secondary font-semibold active:scale-[0.99]"
-            >
-              <Plus className="h-5 w-5" aria-hidden />
-              <Bi en="Add income" ta="வரவு சேர்" className="items-start" />
-            </Link>
-
-            <section aria-labelledby="calendar">
-              <h2 id="calendar" className="mb-2 px-1 font-semibold">
-                {monthName} calendar <span className="text-base font-medium text-muted-foreground">நாட்காட்டி</span>
-              </h2>
-              <MoneyCalendar month={month} entries={entries} today={today} onPick={setOpenDay} />
-              <p className="mt-2 px-1 text-base text-muted-foreground">Tap a day to see, change, delete or add its entries.</p>
-            </section>
+            {byCategory.length > 0 && (
+              <Section title="Where it went · எங்கே போனது">
+                <ListGroup>
+                  {byCategory.map(([cat, amt]) => {
+                    const l = moneyLabel('expense', cat);
+                    return (
+                      <li key={cat} className="flex min-h-16 items-center gap-3 px-4 py-3">
+                        <IconBadge icon={l.icon} tone="muted" />
+                        <span className="min-w-0 flex-1">
+                          <span className="block truncate font-semibold">{l.en}</span>
+                          {l.ta && <span className="block truncate text-sm text-muted-foreground">{l.ta}</span>}
+                        </span>
+                        <span className="shrink-0 font-semibold tabular-nums">{rupees(amt)}</span>
+                      </li>
+                    );
+                  })}
+                </ListGroup>
+              </Section>
+            )}
 
             <ListGroup>
               <li>
-                <Link href="/money/bills" className="flex min-h-[4.5rem] items-center gap-3 px-4 py-3 active:bg-secondary">
-                  <IconBadge icon={Receipt} tone={bills.length && totals.unpaidCount ? 'bad' : 'primary'} />
+                <Link href="/money/bills" className="flex min-h-16 items-center gap-3 px-4 py-3 active:bg-background">
+                  <IconBadge icon={Receipt} tone="muted" />
                   <span className="min-w-0 flex-1">
                     <span className="block font-semibold">Bills · பில்கள்</span>
-                    <span className="block text-base text-muted-foreground">
+                    <span className={`block text-sm ${bills.length && totals.unpaidCount ? 'text-warn' : 'text-muted-foreground'}`}>
                       {bills.length === 0
                         ? 'Add your monthly bills (EB, gas, rent…)'
                         : totals.unpaidCount === 0
@@ -205,47 +273,22 @@ function MoneyPage() {
               </li>
             </ListGroup>
 
+            <section aria-labelledby="calendar">
+              <h2 id="calendar" className="mb-2 px-1 text-base font-semibold">
+                {monthName} calendar · நாட்காட்டி
+              </h2>
+              <MoneyCalendar month={month} entries={entries} today={today} onPick={setOpenDay} />
+              <p className="mt-2 px-1 text-base text-muted-foreground">Tap a day to see, change, delete or add its entries.</p>
+            </section>
+
             <section aria-labelledby="entries">
-              <h2 id="entries" className="mb-2 px-1 font-semibold">
-                {monthName} entries <span className="text-base font-medium text-muted-foreground">பதிவுகள்</span>
+              <h2 id="entries" className="mb-2 px-1 text-base font-semibold">
+                {monthName} entries · பதிவுகள்
               </h2>
               {entries.length === 0 ? (
-                <p className="rounded-3xl bg-card p-5 text-base text-muted-foreground shadow-soft ring-1 ring-border/60">
-                  Nothing entered yet. Use Add spending above.
-                </p>
+                <p className={`${cardClass} p-5 text-base text-muted-foreground`}>Nothing entered yet. Use Spent above.</p>
               ) : (
-                <ListGroup>
-                  {entries.map((e) => {
-                    const l = moneyLabel(e.type, e.category);
-                    return (
-                      <li key={e.id} className="flex min-h-[4.5rem] items-center gap-3 py-2 pl-4 pr-2">
-                        <IconBadge icon={l.icon} tone={e.type === 'income' ? 'good' : 'primary'} />
-                        <span className="min-w-0 flex-1">
-                          <span className="block truncate font-semibold">
-                            {l.en}
-                            {l.ta && <span className="text-base font-medium text-muted-foreground"> · {l.ta}</span>}
-                          </span>
-                          <span className="block truncate text-base text-muted-foreground">
-                            {e.date === today ? 'Today' : dayLabel(e.date)}
-                            {e.note ? ` · ${e.note}` : ''}
-                          </span>
-                        </span>
-                        <span className={`shrink-0 font-bold tabular-nums ${e.type === 'income' ? 'text-ok' : ''}`}>
-                          {e.type === 'income' ? '+' : '−'}
-                          {rupees(e.amount)}
-                        </span>
-                        <button
-                          type="button"
-                          onClick={() => remove(e)}
-                          className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors active:bg-secondary"
-                          aria-label={`Delete ${e.category} ${rupees(e.amount)}`}
-                        >
-                          <Trash2 className="h-5 w-5" aria-hidden />
-                        </button>
-                      </li>
-                    );
-                  })}
-                </ListGroup>
+                <ListGroup>{entries.map((e) => entryRow(e, true))}</ListGroup>
               )}
             </section>
           </>

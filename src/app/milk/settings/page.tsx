@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
+import { backTo } from '@/lib/nav-stack';
 import { Loader2 } from 'lucide-react';
 import { PageHeader } from '@/components/ui/page-header';
 import { withAuth } from '@/components/Auth/with-auth';
@@ -56,7 +57,7 @@ function MilkSettingsPage() {
         rate: Math.round(rateNum * 100) / 100,
         defaultLitres: Math.round(litresNum * 100) / 100,
       });
-      router.push('/milk');
+      backTo(router, '/milk');
     } catch (err) {
       logger.error('Saving milk settings failed', err);
       setError('Not saved. Check the internet connection and try again.');
@@ -86,7 +87,7 @@ function MilkSettingsPage() {
                   key={l}
                   type="button"
                   onClick={() => setDefaultLitres(String(l))}
-                  className={`${chip(litresNum === l)} min-w-16`}
+                  className={`${chip(litresNum === l)} min-w-16 rounded-full border-transparent ${litresNum === l ? '' : 'bg-card'}`}
                 >
                   {l} L
                 </button>

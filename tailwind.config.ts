@@ -42,6 +42,11 @@ export default {
           DEFAULT: 'hsl(var(--accent))',
           foreground: 'hsl(var(--accent-foreground))',
         },
+        /* v3 soft app tint: icon circles, tonal buttons, the selected tab and chip (globals.css). */
+        tint: {
+          DEFAULT: 'hsl(var(--tint))',
+          foreground: 'hsl(var(--tint-foreground))',
+        },
         ok: 'hsl(var(--ok))',
         warn: 'hsl(var(--warn))',
         destructive: {

@@ -3,6 +3,7 @@
 import { logger } from '@/lib/logger';
 import { useState, useEffect, Suspense } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
+import { backTo } from '@/lib/nav-stack';
 import { getRental, updateRental, Rental, RentalItem } from '@/firebase/kirayabook/firestore-service';
 import { useInventory } from '@/hooks/use-inventory';
 import { Trash2, Loader2 } from 'lucide-react';
@@ -10,7 +11,7 @@ import { PageHeader } from '@/components/ui/page-header';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
-import { BrandLoader } from '@/components/app/brand-loader';
+import { BrandLoader, DataLoader } from '@/components/app/brand-loader';
 
 function EditRentalContent() {
   const router = useRouter();
@@ -102,7 +103,7 @@ function EditRentalContent() {
         advanceAmount,
         remarks,
       });
-      router.push(`/kirayabook/customer/${customerId}`);
+      backTo(router, `/kirayabook/customer/${customerId}`);
     } catch (e) {
       setError('Failed to update rental entry. Please try again.');
       logger.error(e);
@@ -111,7 +112,13 @@ function EditRentalContent() {
   };
   
   if (isInventoryLoading || !rental) {
-      return <BrandLoader label="Loading rental…" />
+      return (
+      // The header stays while loading, so Back always works.
+      <div className="min-h-screen bg-background">
+        <PageHeader title="Edit Rental Entry" />
+        <DataLoader label="Loading rental…" />
+      </div>
+    );
   }
 
   return (

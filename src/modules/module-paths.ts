@@ -3,10 +3,11 @@
  * head script can use it before paint. The full app details live in `registry.ts`.
  * SPEC §5 Navigation: never hard-code a module list anywhere else.
  */
-export type ModuleId = 'personal' | 'medicines' | 'milk' | 'money' | 'ledger';
+export type ModuleId = 'personal' | 'medicines' | 'milk' | 'money' | 'goldpower' | 'ledger';
 
 export const MODULE_PREFIXES: { id: ModuleId; prefixes: string[] }[] = [
   { id: 'personal', prefixes: ['/inventory', '/add-item', '/add', '/alerts'] },
+  { id: 'goldpower', prefixes: ['/gold-power'] },
   { id: 'medicines', prefixes: ['/medicines'] },
   { id: 'milk', prefixes: ['/milk'] },
   { id: 'money', prefixes: ['/money'] },

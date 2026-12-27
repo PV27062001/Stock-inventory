@@ -4,6 +4,7 @@ import { logger } from '@/lib/logger';
 
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
+import { backTo } from '@/lib/nav-stack';
 import { addCustomer, CustomerTooLargeError } from '@/firebase/kirayabook/firestore-service';
 import { uploadFile } from '@/firebase/kirayabook/storage-service';
 import { Input } from '@/components/ui/input';
@@ -73,7 +74,7 @@ export default function AddCustomerPage() {
           ...newPhotoUrls,
       });
 
-      router.push('/kirayabook');
+      backTo(router, '/kirayabook');
     } catch (e) {
       setError(e instanceof CustomerTooLargeError ? e.message : 'Failed to save customer. Please try again.');
       logger.error(e);

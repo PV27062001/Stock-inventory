@@ -7,33 +7,38 @@ import { AlertTriangle, Check, ChevronLeft, ChevronRight, Clock, Delete, Loader2
 import { monthKey, monthLabel, shiftMonth } from '@/lib/dates';
 
 /**
- * Shared pieces for the Medicines, Milk and Money apps, in one visual language (Material-style):
- * a coloured hero card, soft 24–28px rounded surfaces, grouped lists, pill buttons, and the app's
- * own colour (`--primary` is re-pointed per app in globals.css). SPEC §5 still applies: big
- * targets, the number pad, and errors that say what to do.
+ * Shared pieces for the Stock, Medicines, Milk, Money and Gold & Power apps, in the v3 Google-app
+ * look (SPEC §5 "Look"): soft grey cards with no border on a white page, pill buttons, round icon
+ * circles, sentence-case section titles. The app colour shows only as the filled button
+ * (`--primary`) and the soft tint (`--tint`: tonal buttons, icon circles, the selected chip), both
+ * set per app in globals.css. SPEC §5 still applies: big targets, the number pad, and errors that
+ * say what to do.
  */
 
-/** Filled text fields: 56px tall, tonal background, app-coloured focus. */
+/** Filled text fields: 56px tall, soft grey fill, app-coloured focus outline. */
 export const fieldClass =
-  'h-14 w-full rounded-2xl border-0 bg-secondary px-4 text-lg outline-none ring-1 ring-transparent transition-shadow focus:bg-card focus:ring-2 focus:ring-primary';
+  'h-14 w-full rounded-2xl border border-transparent bg-card px-4 text-lg outline-none transition-colors focus:border-primary focus:ring-1 focus:ring-primary';
 
-/** Pill buttons. `filled` = main action, `tonal` = secondary, `outline` = quiet. */
+/** Pill buttons. `filled` = main action (app colour), `tonal` = secondary (soft tint), `outline` = quiet. */
 export const pill = (kind: 'filled' | 'tonal' | 'outline' = 'filled', size: 'md' | 'lg' = 'md') =>
   `inline-flex items-center justify-center gap-2 rounded-full font-semibold transition-all active:scale-[0.98] disabled:opacity-50 ${
     size === 'lg' ? 'h-14 px-6 text-lg' : 'h-12 px-5 text-base'
   } ${
     kind === 'filled'
-      ? 'bg-primary text-primary-foreground shadow-sm'
+      ? 'bg-primary text-primary-foreground'
       : kind === 'tonal'
-        ? 'bg-primary/10 text-primary dark:bg-primary/20'
-        : 'bg-card text-foreground ring-1 ring-border'
+        ? 'bg-tint text-tint-foreground'
+        : 'border border-border bg-transparent text-foreground'
   }`;
 
-/** Choice chips (categories, quick amounts): selected = app colour. */
+/** Choice chips (categories, quick amounts): selected = the app's soft tint, else an outline. */
 export const chip = (active: boolean) =>
-  `min-h-14 rounded-full px-5 text-lg font-semibold transition-colors ${
-    active ? 'bg-primary text-primary-foreground shadow-sm' : 'bg-secondary text-foreground ring-1 ring-border/70'
+  `min-h-12 rounded-xl border px-4 text-base font-semibold transition-colors ${
+    active ? 'border-transparent bg-tint text-tint-foreground' : 'border-border bg-transparent text-foreground'
   }`;
+
+/** A soft grey card (v3): no border, large rounded corners. */
+export const cardClass = 'rounded-3xl bg-card';
 
 export function LoadingNote({ label = 'Loading…' }: { label?: string }) {
   return (
@@ -46,7 +51,7 @@ export function LoadingNote({ label = 'Loading…' }: { label?: string }) {
 /** A failure the person can act on: what happened, and a retry. */
 export function ErrorNote({ message, onRetry }: { message: string; onRetry?: () => void }) {
   return (
-    <div role="alert" className="flex items-start gap-3 rounded-3xl bg-destructive/10 p-4 text-base ring-1 ring-destructive/30">
+    <div role="alert" className="flex items-start gap-3 rounded-3xl bg-destructive/10 p-4 text-base">
       <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-destructive" aria-hidden />
       <div className="min-w-0 flex-1">
         <p>{message}</p>
@@ -61,14 +66,13 @@ export function ErrorNote({ message, onRetry }: { message: string; onRetry?: () 
 }
 
 /**
- * The coloured card at the top of each app: the one number that matters right now.
- * Uses the app colour as a soft gradient, white text, large figures.
+ * The answer card at the top of each app: a small muted label and the one number that matters
+ * right now, large, on a soft grey card. (`icon` is accepted but not drawn.)
  */
 export function Hero({
   eyebrow,
   title,
   subtitle,
-  icon: Icon,
   children,
 }: {
   eyebrow: string;
@@ -78,12 +82,11 @@ export function Hero({
   children?: React.ReactNode;
 }) {
   return (
-    <section className="relative overflow-hidden rounded-[28px] bg-gradient-to-br from-[hsl(var(--app-bar))] to-[hsl(var(--app-bar)/0.82)] p-5 text-white shadow-elevated">
-      {Icon && <Icon className="pointer-events-none absolute -right-4 -top-4 h-28 w-28 text-white/10" aria-hidden />}
-      <p className="relative text-sm font-semibold uppercase tracking-wider text-white/80">{eyebrow}</p>
-      <p className="relative mt-1 text-[2rem] font-bold leading-tight tabular-nums">{title}</p>
-      {subtitle && <p className="relative mt-1 text-base text-white/85">{subtitle}</p>}
-      {children && <div className="relative mt-4">{children}</div>}
+    <section className="rounded-3xl bg-card p-5">
+      <p className="text-sm font-medium text-muted-foreground">{eyebrow}</p>
+      <p className="mt-1 text-[2.5rem] font-semibold leading-tight tracking-tight tabular-nums">{title}</p>
+      {subtitle && <p className="mt-1 text-base text-muted-foreground">{subtitle}</p>}
+      {children && <div className="mt-4">{children}</div>}
     </section>
   );
 }
@@ -93,7 +96,7 @@ export function Section({ title, action, children }: { title: string; action?: {
   return (
     <section>
       <div className="mb-2 flex min-h-11 items-center justify-between gap-2 px-1">
-        <h2 className="text-lg font-bold tracking-tight">{title}</h2>
+        <h2 className="text-base font-semibold">{title}</h2>
         {action && (
           <Link href={action.href} className="flex h-11 items-center gap-0.5 rounded-full px-3 text-base font-semibold text-primary">
             {action.label}
@@ -106,34 +109,38 @@ export function Section({ title, action, children }: { title: string; action?: {
   );
 }
 
-/** Rows inside one rounded card with hairline dividers (Google Settings style). */
+/** Rows inside one soft grey card with hairline dividers. */
 export function ListGroup({ children }: { children: React.ReactNode }) {
-  return <ul className="divide-y divide-border/70 overflow-hidden rounded-3xl bg-card shadow-soft ring-1 ring-border/60">{children}</ul>;
+  return <ul className="divide-y divide-border overflow-hidden rounded-3xl bg-card">{children}</ul>;
 }
 
-/** Round tonal icon, used at the start of list rows. */
-export function IconBadge({ icon: Icon, tone = 'primary' }: { icon: LucideIcon; tone?: 'primary' | 'good' | 'bad' | 'muted' }) {
+/**
+ * A 40px round icon at the start of a list row, as in Google Pay: a white circle on the grey card
+ * with a muted icon. `tint` uses the app's soft tint (for the one row that needs attention).
+ */
+export function IconBadge({ icon: Icon, tone = 'primary' }: { icon: LucideIcon; tone?: 'primary' | 'good' | 'bad' | 'muted' | 'tint' }) {
   const tones = {
-    primary: 'bg-primary/10 text-primary dark:bg-primary/20',
-    good: 'bg-brand-green/15 text-brand-green',
-    bad: 'bg-destructive/10 text-destructive',
-    muted: 'bg-secondary text-muted-foreground',
+    primary: 'bg-background text-muted-foreground',
+    muted: 'bg-background text-muted-foreground',
+    good: 'bg-background text-ok',
+    bad: 'bg-background text-destructive',
+    tint: 'bg-tint text-tint-foreground',
   };
   return (
-    <span className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-full ${tones[tone]}`}>
+    <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full ${tones[tone]}`}>
       <Icon className="h-5 w-5" aria-hidden />
     </span>
   );
 }
 
-/** Friendly empty state: big tonal icon, a line of help, one action. */
+/** Friendly empty state: a muted icon, a line of help, one action. */
 export function EmptyState({ icon: Icon, title, text, action }: { icon: LucideIcon; title: string; text: string; action: { label: string; href: string } }) {
   return (
     <div className="flex flex-col items-center px-4 pt-8 text-center">
-      <span className="flex h-24 w-24 items-center justify-center rounded-[32px] bg-primary/10 text-primary dark:bg-primary/20">
-        <Icon className="h-12 w-12" aria-hidden />
+      <span className="flex h-16 w-16 items-center justify-center rounded-full bg-tint text-tint-foreground">
+        <Icon className="h-8 w-8" aria-hidden />
       </span>
-      <p className="mt-5 text-xl font-bold">{title}</p>
+      <p className="mt-4 text-xl font-semibold">{title}</p>
       <p className="mt-2 max-w-xs text-base text-muted-foreground">{text}</p>
       <Link href={action.href} className={`${pill('filled', 'lg')} mt-6`}>
         {action.label}
@@ -145,7 +152,7 @@ export function EmptyState({ icon: Icon, title, text, action }: { icon: LucideIc
 /** ‹ November 2026 › with 48px arrows; the right arrow stops at the current month. */
 export function MonthSwitcher({ month, onChange }: { month: string; onChange: (m: string) => void }) {
   const atNow = month >= monthKey();
-  const arrow = 'flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-secondary text-foreground transition-colors disabled:opacity-30';
+  const arrow = 'flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-card text-foreground transition-colors disabled:opacity-30';
   return (
     <div className="flex items-center gap-2">
       <button type="button" className={arrow} onClick={() => onChange(shiftMonth(month, -1))} aria-label="Previous month">
@@ -159,13 +166,13 @@ export function MonthSwitcher({ month, onChange }: { month: string; onChange: (m
   );
 }
 
-/** Small summary figure on a soft card. */
+/** Small summary figure on a soft grey card. */
 export function StatTile({ label, value, tone = 'default' }: { label: string; value: string; tone?: 'default' | 'good' | 'bad' }) {
-  const color = tone === 'good' ? 'text-brand-green' : tone === 'bad' ? 'text-destructive' : 'text-foreground';
+  const color = tone === 'good' ? 'text-ok' : tone === 'bad' ? 'text-destructive' : 'text-foreground';
   return (
-    <div className="min-w-0 rounded-3xl bg-card p-4 shadow-soft ring-1 ring-border/60">
+    <div className="min-w-0 rounded-3xl bg-card p-4">
       <p className="truncate text-sm font-medium text-muted-foreground">{label}</p>
-      <p className={`mt-1 truncate text-2xl font-bold tabular-nums tracking-tight ${color}`}>{value}</p>
+      <p className={`mt-1 truncate text-2xl font-semibold tabular-nums tracking-tight ${color}`}>{value}</p>
     </div>
   );
 }
@@ -181,16 +188,16 @@ export function Bi({ en, ta, className = '' }: { en: string; ta?: string; classN
 }
 
 const STATUS = {
-  ok: { cls: 'bg-ok/15 text-ok', icon: Check },
-  warn: { cls: 'bg-warn/15 text-warn', icon: Clock },
-  muted: { cls: 'bg-secondary text-muted-foreground', icon: Clock },
+  ok: { cls: 'text-ok', icon: Check },
+  warn: { cls: 'text-warn', icon: Clock },
+  muted: { cls: 'text-muted-foreground', icon: Clock },
 };
 
-/** Status is never colour alone: a tint, an icon and the word in both languages. */
+/** Status is never colour alone: a small icon and the word in both languages, as coloured text. */
 export function StatusBadge({ tone, en, ta, icon }: { tone: keyof typeof STATUS; en: string; ta: string; icon?: LucideIcon }) {
   const Icon = icon ?? STATUS[tone].icon;
   return (
-    <span className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1.5 text-base font-bold ${STATUS[tone].cls}`}>
+    <span className={`inline-flex shrink-0 items-center gap-1.5 text-sm font-semibold ${STATUS[tone].cls}`}>
       <Icon className="h-4 w-4" aria-hidden />
       {en} · {ta}
     </span>
@@ -225,6 +232,7 @@ export function useUndo({ aboveNav = false }: { aboveNav?: boolean } = {}) {
         aboveNav ? 'bottom-[calc(env(safe-area-inset-bottom)+5.5rem)]' : 'bottom-[calc(env(safe-area-inset-bottom)+1rem)]'
       }`}
     >
+      {/* Material snackbar: inverse colours, the Undo action in the app's light tint. */}
       <div className="flex items-center gap-3 rounded-2xl bg-foreground py-2 pl-4 pr-2 text-background shadow-elevated">
         <Check className="h-6 w-6 shrink-0" aria-hidden />
         <Bi en={state.message} ta={state.ta} className="flex-1 text-lg font-semibold" />
@@ -240,7 +248,7 @@ export function useUndo({ aboveNav = false }: { aboveNav?: boolean } = {}) {
               setState(null);
             }
           }}
-          className="flex min-h-14 shrink-0 items-center gap-2 rounded-xl bg-background px-4 font-bold text-foreground disabled:opacity-60"
+          className="flex min-h-14 shrink-0 items-center gap-2 rounded-full px-4 font-bold text-[hsl(var(--tint))] disabled:opacity-60"
         >
           {undoing ? <Loader2 className="h-5 w-5 animate-spin" aria-hidden /> : <Undo2 className="h-5 w-5" aria-hidden />}
           <Bi en="Undo" ta="திரும்பு" />
@@ -281,7 +289,7 @@ export function Keypad({
   const keys = ['1', '2', '3', '4', '5', '6', '7', '8', '9', decimal ? '.' : '00', '0', 'back'];
   return (
     <div className="space-y-2">
-      <p className="py-1 text-center text-[2.75rem] font-bold leading-tight tabular-nums" aria-live="polite">
+      <p className="py-1 text-center text-[2.75rem] font-semibold leading-tight tracking-tight tabular-nums" aria-live="polite">
         {unit === '₹' && <span className="mr-1 text-muted-foreground">₹</span>}
         <span className={value ? '' : 'text-muted-foreground/60'}>{value || '0'}</span>
         {unit && unit !== '₹' && <span className="ml-2 text-3xl text-muted-foreground">{unit}</span>}
@@ -294,8 +302,8 @@ export function Keypad({
               type="button"
               onClick={() => onChange(String(q))}
               aria-pressed={value === String(q)}
-              className={`h-14 rounded-2xl text-lg font-bold transition-colors ${
-                value === String(q) ? 'bg-primary text-primary-foreground' : 'bg-card ring-2 ring-border'
+              className={`h-14 rounded-xl border text-lg font-semibold transition-colors ${
+                value === String(q) ? 'border-transparent bg-tint text-tint-foreground' : 'border-border bg-transparent'
               }`}
             >
               {unit === '₹' ? `₹${q}` : `${q} ${unit ?? ''}`}
@@ -310,7 +318,7 @@ export function Keypad({
             type="button"
             onClick={() => onChange(pressKey(value, k, decimal))}
             aria-label={k === 'back' ? 'Delete last digit' : k}
-            className="flex h-16 items-center justify-center rounded-2xl bg-secondary text-[1.75rem] font-bold transition-colors active:bg-primary/20"
+            className="flex h-16 items-center justify-center rounded-2xl bg-card text-[1.75rem] font-semibold transition-colors active:bg-tint"
           >
             {k === 'back' ? <Delete className="h-7 w-7" aria-hidden /> : k}
           </button>
@@ -342,16 +350,16 @@ export function BottomSheet({
       <DialogPrimitive.Portal>
         <DialogPrimitive.Overlay className="fixed inset-0 z-[70] bg-black/50 data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0" />
         <DialogPrimitive.Content
-          className="fixed inset-x-0 bottom-0 z-[71] mx-auto max-h-[92vh] max-w-md overflow-y-auto rounded-t-[28px] bg-card px-3 pb-[calc(env(safe-area-inset-bottom)+0.75rem)] pt-2 shadow-elevated outline-none data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:slide-out-to-bottom data-[state=open]:slide-in-from-bottom"
+          className="fixed inset-x-0 bottom-0 z-[71] mx-auto max-h-[92vh] max-w-md overflow-y-auto rounded-t-[1.75rem] bg-background px-3 pb-[calc(env(safe-area-inset-bottom)+0.75rem)] pt-2 shadow-elevated outline-none data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:slide-out-to-bottom data-[state=open]:slide-in-from-bottom"
           onOpenAutoFocus={(e) => e.preventDefault()}
         >
           <div className="mx-auto mb-2 h-1.5 w-12 rounded-full bg-border" aria-hidden />
           <div className="flex items-start justify-between gap-2 px-1">
             <div className="min-w-0">
-              <DialogPrimitive.Title className="text-xl font-bold">{title}</DialogPrimitive.Title>
+              <DialogPrimitive.Title className="text-xl font-semibold">{title}</DialogPrimitive.Title>
               {description && <DialogPrimitive.Description className="text-base text-muted-foreground">{description}</DialogPrimitive.Description>}
             </div>
-            <DialogPrimitive.Close className="flex min-h-14 shrink-0 items-center gap-1.5 rounded-xl bg-secondary px-3 font-semibold">
+            <DialogPrimitive.Close className="flex min-h-14 shrink-0 items-center gap-1.5 rounded-full bg-card pl-3 pr-4 font-semibold">
               <X className="h-5 w-5" aria-hidden /> Close
             </DialogPrimitive.Close>
           </div>
@@ -422,7 +430,7 @@ export function NumberDialog({
         type="button"
         onClick={save}
         disabled={!valid || saving}
-        className="mt-2 flex h-16 w-full items-center justify-center gap-3 rounded-2xl bg-primary text-xl font-bold text-primary-foreground shadow-sm transition-opacity disabled:opacity-40"
+        className="mt-2 flex h-16 w-full items-center justify-center gap-3 rounded-full bg-primary text-xl font-semibold text-primary-foreground transition-opacity disabled:opacity-40"
       >
         {saving ? <Loader2 className="h-6 w-6 animate-spin" aria-hidden /> : <Check className="h-6 w-6" aria-hidden />}
         <Bi en={saveLabel} ta={saveTa} className="items-start" />

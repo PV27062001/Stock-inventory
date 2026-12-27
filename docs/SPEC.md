@@ -16,7 +16,7 @@ Paste this, with the module filled in:
 | Module spec | Covers |
 |---|---|
 | [01-app-shell](specs/01-app-shell.md) | Layout, sign-in, Apps launcher, module registry, start screen, settings, theme, language, system bars, bottom nav, banners, notifications |
-| [02-personal-stock](specs/02-personal-stock.md) | Personal home stock: list, add/edit groceries and medicines, alerts, reminders, receipt scan |
+| [02-personal-stock](specs/02-personal-stock.md) | Stock app: list, add/edit groceries and medicines, alerts, reminders, receipt scan |
 | [03-scanner-and-lookup](specs/03-scanner-and-lookup.md) | Barcode scanning (native and web), product name lookup, family barcode list, medicine names |
 | [04-rates-and-news](specs/04-rates-and-news.md) | Gold and silver rates, power shutdown news |
 | [05-ledger-customers](specs/05-ledger-customers.md) | Ledger home, customer book, customer detail, add/edit customer, photos, search |
@@ -26,15 +26,18 @@ Paste this, with the module filled in:
 | [09-medicines](specs/09-medicines.md) | Today's doses, pills left, refills (uses the medicines in Personal stock) |
 | [10-milk](specs/10-milk.md) | Daily milk, month calendar, milk bill and payment |
 | [11-money](specs/11-money.md) | Monthly bills, income and spending, month balance |
+| [12-reminders](specs/12-reminders.md) | Phone alarms for medicine doses, milk entry and power cuts: settings, scheduling, deep links |
 
 ## 2. Product
 
 A family app for a small Tamil Nadu shop (Sri Amman), used mostly by the owner's parents on Android
 phones. It is a set of **apps (modules) in one launcher**: the Apps screen (`/apps`) shows each one
-as a big icon, Play Store style, and the user picks which one opens first. Today there are five:
+as a big icon, Play Store style, and the user picks which one opens first. Today there are six:
 
-- **Personal** (blue): the family's home stock of groceries and medicines, with alerts, plus gold
-  and silver rates and power shutdown news.
+- **Stock** (blue, module id `personal`, `/inventory`): the family's home stock of groceries and
+  medicines, with alerts and a low-stock answer card.
+- **Gold & Power** (amber-brown, `goldpower`, `/gold-power`): today's gold and silver rates and
+  planned power shutdown news (split out of the old Personal home).
 - **Medicines** (rose, `/medicines`): today's doses with a Taken button, pills and days left,
   refills. It uses the `Medicine` items of Personal stock, so medicines are entered once.
 - **Milk** (teal, `/milk`): one tap for today's milk, a month calendar, the month bill.
@@ -101,17 +104,22 @@ Android phone ── Capacitor shell (APK) ──loads──▶ live site on Ver
   `border`, `destructive`, `ok`, `warn`, `brand-green`, `brand-amber`). No raw hex colours in new code.
 - Status text uses `ok` (done, paid) and `warn` (due, running out); both pass 4.5:1 in light and
   dark. `brand-amber` is too light for text on white.
-- Each app has a colour token `--module-<id>`; `--app-bar` is the current app's colour (blue
-  Personal, rose Medicines, teal Milk, purple Money, green Ledger, from `data-module`; ink on the
-  Apps launcher (`data-module="home"`, `--module-home`); blue on Settings). Every app colour must be
-  dark enough for white status-bar icons, in both themes.
+- Each app has a colour token `--module-<id>` (blue Stock, amber-brown Gold & Power, rose
+  Medicines, teal Milk, purple Money, green Ledger, from `data-module`; ink for the Apps launcher,
+  `data-module="home"`; blue on Settings and screens outside any app).
+- v3 tokens (outside the Ledger): `background` is the white page, `card` the soft grey card
+  (#F2F4F7, dark #1E1F21), `--app-bar` equals the page colour (light top). `tint` /
+  `tint-foreground` is each app's soft container colour (icon circles, tonal buttons, the selected
+  tab, chip and segment), set per app for light and dark. The Ledger keeps its own tokens: grey
+  page, white cards, green `--app-bar`.
 - Icons on cards use `--icon-<id>`: the app colour in light, a lighter one in dark, so they stay
   readable on dark cards.
 - Dark mode must work on every screen. Check new work in light and dark.
 
 ### Navigation (three levels, the same in every app)
-1. **Apps launcher** `/apps`: every app as an icon tile (64px icon, English and Tamil name, the
-   whole tile at least 96px, never cut-off text), a star on the app that opens first, and an
+1. **Apps launcher** `/apps`: a greeting and a Today card, then every app as a 60px round tinted
+   icon in a 3-column grid (English and Tamil name, one status line, the whole tile a large target,
+   never cut-off text), the opens-first card, and an
    "Opens first: … Change" row that goes to Settings → Start screen. Top bar: Settings only.
 2. **App main screens** (an app's home and each of its bottom-nav tabs): `ModuleHeader`, with
    **Apps** at the top-left (back to the launcher) and **Settings** last at the top-right.
@@ -126,19 +134,39 @@ Android phone ── Capacitor shell (APK) ──loads──▶ live site on Ver
 - Only real apps get a tile; there are no "coming soon" tiles.
 - The Android back key is browser history back; it exits the app from the first screen.
 
-### App look (Medicines, Milk, Money and every new app)
-- Built from `src/components/apps/shared.tsx` only: a coloured `Hero` card with the one number
-  that matters, `Section` titles, `ListGroup` rows in one rounded card with hairline dividers,
-  `IconBadge`, `StatTile`, `EmptyState`, pill buttons (`pill()`), choice chips (`chip()`), filled
-  fields (`fieldClass`), and `NumberDialog` for numbers.
-- Inside these apps `--primary` is the app's own colour (lighter in dark mode), so buttons and
-  selections match the top bar.
-- Rounded 24–28px surfaces, soft shadows, tabular figures for money and amounts. No bordered boxes
-  stacked one after another.
+### App look (v3, Google-app style: every app except the Ledger)
+- Chosen by the owner on 2026-12-27 after the colourful v2 and the classic look were both
+  rejected: like Google Pay / Google apps, modern but calm. Target design:
+  `claude-workspace/SimpleStock/v3-google-style-prototype.html` (outside the repo).
+- Built from `src/components/apps/shared.tsx`: `Hero` (muted label, one big semibold number on a
+  grey card), `Section` (sentence-case title), `ListGroup` (one `rounded-3xl bg-card` card with
+  hairline rows), `IconBadge` (40px round icon: white circle on the grey card; `tint` for the row
+  that needs attention), `StatTile`, `EmptyState`, `pill()` (rounded-full: `filled` = the one main
+  action in the app colour, `tonal` = soft tint, `outline` = quiet), `chip()` (selected = tint),
+  `fieldClass` (grey filled field), `cardClass`, and `NumberDialog` for numbers.
+- Cards are `rounded-3xl bg-card` with no border and no shadow; a surface inside a card is
+  `rounded-2xl bg-background`. Only floating things (sheets, the Undo snackbar, banners) cast a shadow.
+- The app colour appears only as the filled button, the tint (circles, tonal buttons, selected
+  tab/chip/segment/day) and small accent text. Status is coloured text (`text-ok`, `text-warn`,
+  `text-destructive`). No gradients, emoji, coloured borders or strong icon tiles. Titles are
+  sentence case and at most semibold; no uppercase tracking labels. Font: Figtree (outside the
+  Ledger), Noto Sans Tamil for Tamil.
+- Shared feedback in `src/components/apps/feedback.tsx`: `DoneScreen` (calm ticked-circle
+  confirmation for Pay / Taken / Save milk, closes after 2.5 s) and `useUndo()` (Material snackbar
+  with Undo for 5 s after a save or delete; render `{bar}` once per page).
+- Inside these apps `--primary` is the app's own colour (lighter in dark mode, with dark ink
+  `--primary-foreground`, because white on the lighter colours is under 4.5:1). The blue screens
+  (Stock, Settings, the launcher, sign-in) do the same in dark mode.
+- shadcn primitives in `src/components/ui/*` are shared with the Ledger: restyle them at the call
+  site with `className`, never in the primitive.
 
 ### Top of every screen
-- Every screen has a solid `--app-bar` top bar joined to the status bar. The status icons are
-  always white and never flip. Never add a white top bar or sample on-screen colours.
+- Light top (v3): outside the Ledger the top bar is the page colour and runs up under the status
+  bar (`#status-bar-strip` and the `header.sticky` border use `--app-bar`). The APK reads that
+  colour and picks dark status icons on the light top and white ones in dark mode
+  (`SystemBarsPlugin.wantsLightIcons`, by luminance), so no APK change was needed. The Ledger keeps
+  its solid green bar with white icons. Colours still come from `--app-bar`, never from sampling
+  what is on screen.
 - Only two headers exist, both in shared components. Never hand-write a `<header>` on a page.
   - **App main screens** (each app's home and every bottom-nav tab) use `ModuleHeader`, a thin
     wrapper of `PageHeader` with Apps at the top-left and **Settings** at the top-right. Switching
@@ -148,17 +176,26 @@ Android phone ── Capacitor shell (APK) ──loads──▶ live site on Ver
   - **Every other screen** uses `PageHeader` (`src/components/ui/page-header.tsx`). Row 1 has
     **Back** at the top-left and the screen's own buttons at the right. Row 2 is the title, so long
     names and several buttons always fit. Filter chips go inside it as `children`. The
-    whole header is sticky, so Back never scrolls away. `header.sticky` re-points the theme tokens
-    so everything inside renders white on the bar.
+    whole header is sticky, so Back never scrolls away. The title has the Tamil subtitle under it;
+    `ModuleHeader` adds the app's icon in a tint circle. Only in the Ledger does `header.sticky`
+    re-point the theme tokens so everything inside renders white on the green bar.
 - Top-bar buttons (the parents must be able to find and read them):
   - Always use `HeaderButton`, `BackButton`, `AppsButton` or `SettingsButton` (or `headerButtonClass()` for a
     label element). Never use a ghost icon button, a text link or a hidden menu on the bar.
   - Each button is 48px tall, has a 24px icon **and a word** ("Back", "Settings", "Edit", "Add",
-    "Print", "Share"), and is white with a visible outline. Delete uses `danger`: solid white with
-    red text.
+    "Print", "Share"), and is a soft grey pill (`bg-secondary`). Delete uses `danger`: red text on
+    a light red wash. In the Ledger's green bar the `.hdr-btn` rules keep the white outline and the
+    solid white Delete.
   - Words stay short so every button fits at 360px. Use "Add", not "Add new customer".
-  - Back is always top-left and labelled "Back" (‹ chevron). It goes to `backHref` when the
-    screen has a fixed parent, otherwise one page back, or home when there is no history.
+  - Back is always top-left and labelled "Back" (‹ chevron). It never adds a screen: it goes one
+    step back when the previous in-app screen is its parent (`backHref`, or any screen when there
+    is none), otherwise it replaces the current screen with `backHref` or home. The in-app trail is
+    `src/lib/nav-stack.ts` (recorded by `NavTracker` in the layout), not `history.length`.
+    Pushing the parent made Back loop between Settings and Reminders (fixed 22 Dec 2026).
+  - "Saved, return to the list" uses `backTo(router, href)` from the same file, never
+    `router.push`, so the phone's back key never returns to a finished form.
+  - Every screen shows its header while loading and on errors, and unknown or switched-off routes
+    show `not-found.tsx` with Back, so there is always a way out.
   - Apps (grid icon) is top-left on the app main screens only, where there is no Back.
   - Settings is always the last button at the top-right of the launcher and the app main screens,
     and nowhere else.

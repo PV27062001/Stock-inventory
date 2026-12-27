@@ -8,17 +8,14 @@ Know what came in, what went out and which bills are still to pay this month.
 ## Screens
 | Route | What it does |
 |---|---|
-| `/money` | Month tab (`ModuleHeader`: Apps, Settings). Month switcher; tiles **Spent today** (or Came in, for a past month) and **Spent in <month>**; a line "Came in ₹… · Left ₹…" (or "Over by"); an 80px **Add spending** and a 56px **Add income**; the **calendar** (each day: what was spent, short like ₹1.2k, and a green dot when money came in); the Bills row; the month's entries. **Tapping a day** opens its sheet (`DaySheet`): that day's entries with ✎ change amount (keypad) and 🗑 delete, both with Undo, and Spent / Came in buttons that add for that day. After adding, the Undo bar says what was saved. |
-| `/money/bills` | Bills tab (`ModuleHeader` with "Add"). Month switcher; "<month> bills", paid so far, and the amount left (or All paid). One card per bill, unpaid first: category icon, name, Tamil, due date ("Was due" in red when late), amount, a badge Due / Late / Paid, and **Pay** (keypad sheet with the usual amount, saves as Paid with Undo). A paid bill offers "Not paid?" (with Undo). Tap a bill to edit it. |
-| `/money/add?type=income\|expense` | Two steps. **Step 1**: Spent / Came in switch, the amount on the on-screen keypad with quick amounts (₹50–500 spent, ₹500–10,000 came in), Next. **Step 2**: "← ₹250" back, date chips Today / Yesterday (or another date below), and a 3-column grid of category tiles (icon, English, Tamil); **tapping a tile saves** and returns to `/money` with Undo. Optional note behind "Add a note". Started from a calendar day (`?date=`), the date is that day; from a past month, that month's last day. |
-| `/money/bill?id=` | Add or edit a bill: which bill (chips: EB, water, gas, rent, school fees, chit fund…), optional name, usual amount, due day (1–31). Edit has a red "Delete" in the top bar; past payments stay. |
+| `/money` | `ModuleHeader`. Month switcher; **month answer card** (balance, then Came in and Went out, with today's spend); a 56px primary **Spending** and a secondary **Income** button; the **calendar** card (each day: spent, short like ₹1.2k, a small green + when money came in, today underlined); a Bills row (small `text-warn` "n to pay" or `text-ok` "All paid"); the month's entries as a hairline list with delete. **Tapping a day** opens `DaySheet`: that day's entries, change amount (keypad) and delete, both with Undo, and Spent / Came in buttons for that day. After adding, and after delete, an Undo bar. |
+| `/money/bills` | `ModuleHeader` with "Add". Month switcher; answer card with the amount left (or All paid); hairline list, unpaid first: name, Tamil, due date as small text (`text-warn` when due or late, `text-ok` when paid), amount, and a 48px **Pay** (keypad sheet with the usual amount; opens `DoneScreen`, plus Undo). A paid bill offers "Not paid?" (with Undo). Tap a bill to edit it. |
+| `/money/add?type=income\|expense` | Two steps. **Step 1**: Spent / Came in switch (neutral, selected is a plain secondary fill), amount on the keypad with quick amounts, Next. **Step 2**: back button with the amount, date chips Today / Yesterday (or another date), and a hairline list of categories (English, Tamil); **tapping a row saves** and returns to `/money` with Undo. Optional note. From a calendar day (`?date=`), that day; from a past month, its last day. |
+| `/money/bill?id=` | Add or edit a bill: which bill (chips), optional name, usual amount, due day (1-31). Edit has "Delete" in the top bar; past payments stay. |
 
-## Design (Dec 2026 redesign for older users)
-- Header and bottom bar unchanged (`ModuleHeader` / `PageHeader`, app font). Inside: today first, the main task in one tap, text 18px, key numbers 32–44px, every target ≥ 56px (main actions 64–80px), every button with an icon, English and Tamil (`Bi`).
-- Status is a `StatusBadge`: tint + icon + both languages (✓ Saved · சேமித்தது, ⏰ Due · நிலுவை). Colours `--ok` / `--warn`.
-- Every change shows `useUndo`'s bar (6 s, 56px Undo) instead of asking "Are you sure?" first.
-- Numbers are entered on the shared bottom-sheet keypad (`NumberDialog` / `Keypad`), never the phone keyboard.
-- Category names, Tamil names and icons: `src/lib/household-labels.ts` (the English name is what is stored).
+## Design (v3, Google-app style, 27 Dec 2026)
+- SPEC §5 "App look (v3)": light top, soft grey `rounded-3xl bg-card` cards with no border on a white page, pill buttons (one filled main action in the app colour, tonal = soft tint), 40px round icons, sentence-case titles, status as coloured text. The app icon sits in a tint circle in the header. Target: `claude-workspace/SimpleStock/v3-google-style-prototype.html`.
+- Month card with Came in (text-ok) and Left in nested white boxes; Spent (filled) and Came in (tonal); bills as one grey list with round icons (late = red, paid = tick) and a small filled Pay; Add: outlined Spent / Came in switch (selected = tint), keypad, grey category tiles.
 
 ## Rules
 - Spent = spending entries + bills paid that month.
@@ -33,8 +30,9 @@ Know what came in, what went out and which bills are still to pay this month.
   `date`, `month`.
 
 ## Verify
-- Redesign (6 Dec 2026, production build, headless Chrome, sample data): home shows Spent today, the month, the balance line and an 80px Add spending; Add: Next disabled until an amount, keypad ₹250, step 2 tiles with Tamil, tapping Groceries saves and Money shows "₹250 Groceries saved" with Undo; Undo removes it; delete + Undo restores; Bills: Pay opens the keypad with ₹299, paying lowers "left" (₹1,454 → ₹1,155) with Undo, Undo restores. All passed.
-- Layout sweep: only 14 of 60 screen checks ran before the PC ran out of memory (360px, light). Two faults found and fixed in 03476d2 (Milk "usual" label was 12px; Bills' Pay button overflowed the card at 360px). **Still to run:** the full sweep (360/393, light/dark, every screen and sheet) and a real phone.
+- v3 restyle (27 Dec 2026): `tsc` clean and production `next build` passes. Every route measured in the harness at 360 light and 412 dark, with data and empty (no overflow, targets >= 44px, text >= 12px, light top), and screenshots compared with the prototype. Not yet on a real phone.
+- v2 classic rebuild (Dec 2026, superseded): `npx tsc --noEmit` clean for these files. Not rendered or run (build and dev server were off limits during the parallel build). **Still to run:** add, Undo after add and delete, Pay with `DoneScreen`, calendar, 360/393 light/dark sweep, and a real phone.
+- Earlier redesign (6 Dec 2026, sample data): add, delete + Undo, and Pay + Undo passed on the old layout.
 
 ## Open
 - A bill added mid-month also shows as unpaid in earlier months.

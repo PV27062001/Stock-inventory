@@ -3,8 +3,10 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { PageHeader } from '@/components/ui/page-header';
 import { withAuth } from '@/components/Auth/with-auth';
-import { ErrorNote, LoadingNote, MonthSwitcher, NumberDialog, useUndo } from '@/components/apps/shared';
+import { ErrorNote, LoadingNote, MonthSwitcher, NumberDialog } from '@/components/apps/shared';
+import { useUndo } from '@/components/apps/feedback';
 import { MilkBill } from '@/components/apps/milk-bill';
+import { MilkCalendar } from '@/components/apps/milk-calendar';
 import { useAuthUser } from '@/firebase/auth/use-auth-user';
 import {
   clearMilkDay,
@@ -16,13 +18,11 @@ import {
   type MilkPayment,
   type MilkSettings,
 } from '@/firebase/apps/household';
-import { dayKey, dayLabel, daysInMonth, monthKey, monthStart } from '@/lib/dates';
-import { litreText, litres } from '@/lib/milk';
+import { dayKey, dayLabel, monthKey } from '@/lib/dates';
+import { litres } from '@/lib/milk';
 import { logger } from '@/lib/logger';
 
-const WEEKDAYS = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
-
-/** The whole month: a calendar to fix any day, the bill, Mark paid and Share. */
+/** The bill calculator and the whole month: change the price, see the total, Mark paid, fix any day. */
 function MilkMonthPage() {
   const { user } = useAuthUser();
   const today = dayKey();
@@ -80,17 +80,11 @@ function MilkMonthPage() {
     }
   };
 
-  const first = monthStart(month);
-  const cells: (string | null)[] = [
-    ...Array<null>(first.getDay()).fill(null),
-    ...Array.from({ length: daysInMonth(month) }, (_, i) => `${month}-${String(i + 1).padStart(2, '0')}`),
-  ];
-
   return (
     <div className="min-h-screen bg-background text-foreground">
-      <PageHeader title="Full month" subtitle="Milk · மாத கணக்கு" backHref="/milk" />
+      <PageHeader title="Milk bill" subtitle="பால் பில் · மாத கணக்கு" backHref="/milk" />
 
-      <main className="mx-auto max-w-md space-y-5 p-4 pb-28 text-lg">
+      <main className="mx-auto max-w-md space-y-4 p-4 pb-28 text-lg">
         <MonthSwitcher month={month} onChange={setMonth} />
         {error && <ErrorNote message={error} onRetry={load} />}
 
@@ -112,42 +106,8 @@ function MilkMonthPage() {
               />
             )}
 
-            <section className="rounded-3xl bg-card p-2 shadow-soft ring-1 ring-border/60" aria-label="Calendar">
-              <div className="grid grid-cols-7 text-center text-sm font-semibold text-muted-foreground">
-                {WEEKDAYS.map((d, i) => (
-                  <span key={i} className="py-1">
-                    {d}
-                  </span>
-                ))}
-              </div>
-              <div className="grid grid-cols-7">
-                {cells.map((date, i) => {
-                  if (!date) return <span key={`b${i}`} />;
-                  const e = byDay.get(date);
-                  const future = date > today;
-                  return (
-                    <button
-                      key={date}
-                      type="button"
-                      disabled={future}
-                      onClick={() => setEditing(date)}
-                      aria-label={`${dayLabel(date)}: ${e ? (e.litres > 0 ? litres(e.litres) : 'no milk') : 'not entered'}`}
-                      className="flex h-16 flex-col items-center justify-center disabled:opacity-30"
-                    >
-                      <span
-                        className={`flex h-10 w-10 items-center justify-center rounded-full text-lg font-semibold ${
-                          date === today ? 'text-primary ring-2 ring-primary' : e && e.litres > 0 ? 'bg-primary/15 dark:bg-primary/25' : ''
-                        }`}
-                      >
-                        {Number(date.slice(8))}
-                      </span>
-                      <span className="h-5 text-sm font-semibold leading-5 text-muted-foreground">{e ? (e.litres > 0 ? litreText(e.litres) : '–') : ''}</span>
-                    </button>
-                  );
-                })}
-              </div>
-            </section>
-            <p className="px-1 text-base text-muted-foreground">Tap a day to enter or change its milk.</p>
+            <MilkCalendar month={month} byDay={byDay} today={today} onPick={setEditing} />
+            <p className="px-1 text-sm text-muted-foreground">Tap a day to enter or change its milk.</p>
           </>
         )}
       </main>
@@ -156,9 +116,9 @@ function MilkMonthPage() {
         open={editing !== null}
         title={editing ? `Litres on ${dayLabel(editing)}` : ''}
         description="Type 0 for no milk."
-        initial={editing ? byDay.get(editing)?.litres : undefined}
+        initial={editing ? byDay.get(editing)?.litres || undefined : undefined}
         unit="L"
-        quick={[0.5, 1, 1.5, 2]}
+        quick={[0.5, 0.75, 1, 1.5]}
         allowZero
         onSave={(v) => (editing ? saveDay(editing, v) : undefined)}
         onClose={() => setEditing(null)}

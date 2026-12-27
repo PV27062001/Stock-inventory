@@ -41,24 +41,26 @@ export function InstallBanner() {
 
   return (
     <div className="fixed bottom-28 left-1/2 z-50 w-[calc(100%-2rem)] max-w-md -translate-x-1/2">
-      <div className="flex items-center gap-3 rounded-2xl border border-border bg-card p-3 shadow-elevated">
-        <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-[#4C9AFF] to-[#1A73E8] text-white">
+      {/* Text gets the full width (at 360px a single row squeezed it to one word per line);
+          Install sits under it, Dismiss stays top-right. */}
+      <div className="flex items-start gap-3 rounded-3xl bg-card p-3 shadow-elevated">
+        <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-tint text-tint-foreground">
           <Download className="h-5 w-5" />
         </div>
-        <div className="flex-1">
-          <p className="text-sm font-semibold text-foreground">Install this app</p>
-          <p className="text-xs text-muted-foreground">Add to your home screen for faster access</p>
+        <div className="min-w-0 flex-1 pt-0.5">
+          <p className="text-base font-semibold text-foreground">Install this app</p>
+          <p className="text-sm text-muted-foreground">Add to your home screen for faster access</p>
+          <button
+            onClick={install}
+            className="mt-2 min-h-12 rounded-full bg-primary px-6 text-base font-semibold text-primary-foreground active:scale-95"
+          >
+            Install
+          </button>
         </div>
-        <button
-          onClick={install}
-          className="rounded-xl bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground shadow-soft active:scale-95"
-        >
-          Install
-        </button>
         <button
           onClick={() => setDismissed(true)}
           aria-label="Dismiss"
-          className="flex h-8 w-8 items-center justify-center rounded-lg text-muted-foreground hover:bg-secondary"
+          className="flex h-12 w-12 items-center justify-center rounded-full text-muted-foreground hover:bg-background"
         >
           <X className="h-4 w-4" />
         </button>

@@ -4,6 +4,7 @@ import { logger } from '@/lib/logger';
 
 import { useState, useEffect, useRef, Suspense } from 'react';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
+import { backTo } from '@/lib/nav-stack';
 import { useInventory } from '@/firebase/firestore/use-inventory';
 import { getSharedBarcode, saveSharedBarcode } from '@/firebase/firestore/barcode-list';
 import { useFileUpload } from '@/firebase/storage/use-file-upload';
@@ -17,7 +18,7 @@ import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import { Timestamp } from 'firebase/firestore';
-import { Pill, Utensils, Clock, ScanBarcode, Loader2, ChevronDown } from 'lucide-react';
+import { Pill, Utensils, Clock, ScanBarcode, Loader2, ChevronDown, ChevronRight } from 'lucide-react';
 import { Unit } from '@/types';
 import { BrandLoader } from '@/components/app/brand-loader';
 import { searchGroceries } from '@/lib/grocery-list';
@@ -32,7 +33,7 @@ function AddItemContent() {
   const searchParams = useSearchParams();
   // The Medicines app opens this same form at /medicines/add: medicine first, and back to Medicines.
   const forMedicines = usePathname()?.startsWith('/medicines') ?? false;
-  const homeHref = forMedicines ? '/medicines' : '/inventory#inventory';
+  const homeHref = forMedicines ? '/medicines' : '/inventory';
   // Set when a scan matches an item already in stock, which opens it here for editing.
   const [scannedItemId, setScannedItemId] = useState<string | null>(null);
   const linkedId = searchParams?.get('id') ?? null;
@@ -271,7 +272,7 @@ function AddItemContent() {
         return;
       }
       // Land on the Inventory section (not the default Gold rates tab), or back in Medicines.
-      router.push(homeHref);
+      backTo(router, homeHref);
     } catch (error) {
       logger.error("Error saving item:", error);
       setError('Item was not saved. Please check the details and try again.');
@@ -301,17 +302,17 @@ function AddItemContent() {
       {isScanning && <BarcodeScanner onDetected={handleScanned} onClose={() => setIsScanning(false)} notice={scannerNotice} />}
 
       <main className="px-4 py-5 pb-24">
-        {error && <p className="mb-4 rounded-lg border border-destructive/40 bg-destructive/15 px-4 py-3 text-base text-destructive">{error}</p>}
-        <form onSubmit={handleSubmit} className="space-y-6 rounded-lg bg-card p-4">
+        {error && <p className="mb-4 rounded-2xl bg-card px-4 py-3 text-base font-semibold text-destructive">{error}</p>}
+        <form onSubmit={handleSubmit} className="space-y-6">
           {/* Category Selection */}
           <div className="space-y-2">
-            <Label className="text-base text-muted-foreground">What are you adding?</Label>
-            <div className="grid grid-cols-2 gap-4">
-              <Button type="button" variant={category === 'Grocery' ? 'default' : 'outline'} className="h-12 gap-2 text-base" onClick={() => setCategory('Grocery')}>
+            <Label className="text-sm font-medium text-muted-foreground">What are you adding?</Label>
+            <div className="grid grid-cols-2 gap-3">
+              <Button type="button" variant="outline" aria-pressed={category === 'Grocery'} className={`h-12 gap-2 rounded-full border-transparent text-base font-semibold ${category === 'Grocery' ? 'bg-tint text-tint-foreground hover:bg-tint' : 'bg-card text-foreground'}`} onClick={() => setCategory('Grocery')}>
                 <Utensils/>
                 Grocery
               </Button>
-               <Button type="button" variant={category === 'Medicine' ? 'default' : 'outline'} className="h-12 gap-2 text-base" onClick={() => setCategory('Medicine')}>
+              <Button type="button" variant="outline" aria-pressed={category === 'Medicine'} className={`h-12 gap-2 rounded-full border-transparent text-base font-semibold ${category === 'Medicine' ? 'bg-tint text-tint-foreground hover:bg-tint' : 'bg-card text-foreground'}`} onClick={() => setCategory('Medicine')}>
                 <Pill/>
                 Medicine
               </Button>
@@ -321,27 +322,34 @@ function AddItemContent() {
           <>
              {!editId && (
                 <div className="space-y-2">
-                  <Button type="button" disabled={isLookingUp || isOpeningScanner} onClick={startScan} className="h-14 w-full gap-2 rounded-xl text-lg font-bold">
-                    {isLookingUp || isOpeningScanner ? <Loader2 className="h-5 w-5 animate-spin" /> : <ScanBarcode className="h-5 w-5" />}
-                    {isLookingUp ? 'Looking up product…' : isOpeningScanner ? 'Opening scanner…' : 'Scan barcode'}
-                  </Button>
+                  <button type="button" disabled={isLookingUp || isOpeningScanner} onClick={startScan} className="flex min-h-20 w-full items-center gap-4 rounded-3xl bg-tint p-4 text-left text-tint-foreground disabled:opacity-70">
+                    <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground">
+                      {isLookingUp || isOpeningScanner ? <Loader2 className="h-6 w-6 animate-spin" aria-hidden /> : <ScanBarcode className="h-6 w-6" aria-hidden />}
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block text-xl font-semibold">{isLookingUp ? 'Looking up product…' : isOpeningScanner ? 'Opening scanner…' : 'Scan barcode'}</span>
+                      <span className="block text-sm">பார்கோடு ஸ்கேன்</span>
+                    </span>
+                    <ChevronRight className="h-5 w-5 shrink-0" aria-hidden />
+                  </button>
                   {showTypedCode ? (
                     <div className="flex gap-2">
                       <Input
+                        className="h-14 rounded-2xl border-transparent bg-card px-4 text-lg"
                         value={typedCode}
                         onChange={(e) => setTypedCode(e.target.value.replace(/\D/g, ''))}
                         inputMode="numeric"
                         placeholder="Number under the barcode"
                         aria-label="Barcode number"
                       />
-                      <Button type="button" disabled={!/^\d{8,14}$/.test(typedCode) || isLookingUp} onClick={() => handleBarcode(typedCode)} className="shrink-0">Look up</Button>
+                      <Button type="button" disabled={!/^\d{8,14}$/.test(typedCode) || isLookingUp} onClick={() => handleBarcode(typedCode)} className="h-14 shrink-0 rounded-full px-6 text-base font-semibold">Look up</Button>
                     </div>
                   ) : (
                     <button type="button" onClick={() => setShowTypedCode(true)} className="min-h-11 w-full text-sm font-semibold text-primary">Type barcode number</button>
                   )}
                 </div>
               )}
-              {scanNote && <p role="status" className="rounded-lg bg-primary/10 px-3 py-2 text-sm text-foreground">{scanNote}</p>}
+              {scanNote && <p role="status" className="rounded-2xl bg-tint px-4 py-3 text-sm text-tint-foreground">{scanNote}</p>}
 
              {/* Common Fields */}
               <div className="space-y-2 relative">
@@ -353,12 +361,13 @@ function AddItemContent() {
                   onChange={(e) => { setName(e.target.value); setShowSuggestions(true); }}
                   onFocus={() => setShowSuggestions(true)}
                   onBlur={() => setTimeout(() => setShowSuggestions(false), 150)}
+                  className="h-14 rounded-2xl border-transparent bg-card px-4 text-lg"
                   placeholder={category === 'Grocery' ? 'e.g., Maida, Rava, Rice' : 'e.g., Paracetamol'}
                   autoComplete="off"
                   required
                 />
                 {category === 'Grocery' && showSuggestions && grocerySuggestions.length > 0 && (
-                  <div className="absolute left-0 right-0 top-full z-30 mt-1 max-h-72 overflow-y-auto rounded-xl border border-border bg-card shadow-elevated">
+                  <div className="absolute left-0 right-0 top-full z-30 mt-1 max-h-72 overflow-y-auto rounded-2xl bg-card">
                     {grocerySuggestions.map((g) => (
                       <button
                         type="button"
@@ -377,7 +386,7 @@ function AddItemContent() {
                   </div>
                 )}
                 {showSuggestions && medicineSuggestions.length > 0 && (
-                  <div className="absolute left-0 right-0 top-full z-30 mt-1 max-h-72 overflow-y-auto rounded-xl border border-border bg-card shadow-elevated">
+                  <div className="absolute left-0 right-0 top-full z-30 mt-1 max-h-72 overflow-y-auto rounded-2xl bg-card">
                     {medicineSuggestions.map((m) => (
                       <button
                         type="button"
@@ -386,7 +395,7 @@ function AddItemContent() {
                         onClick={() => { setName(m.name); setShowSuggestions(false); }}
                         className="flex w-full items-center gap-3 border-b border-border px-4 py-3 text-left last:border-b-0 hover:bg-secondary"
                       >
-                        <span className="text-xl">💊</span>
+                        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-background text-muted-foreground"><Pill className="h-5 w-5" aria-hidden /></span>
                         <div className="min-w-0">
                           <p className="truncate font-semibold text-foreground">{m.name}</p>
                           <p className="truncate text-xs text-muted-foreground">{m.composition}</p>
@@ -402,12 +411,12 @@ function AddItemContent() {
                 <div className="grid grid-cols-2 gap-4">
                     <div className="space-y-2">
                         <Label htmlFor="quantity">Quantity</Label>
-                        <Input id="quantity" type="number" value={quantity} onChange={(e) => setQuantity(Number(e.target.value))} min="1" required />
+                        <Input id="quantity" type="number" inputMode="numeric" className="h-14 rounded-2xl border-transparent bg-card text-center text-lg font-semibold" value={quantity} onChange={(e) => setQuantity(Number(e.target.value))} min="1" required />
                     </div>
                     <div className="space-y-2">
                         <Label htmlFor="unit">Unit</Label>
                          <Select onValueChange={(value) => setUnit(value as Unit)} value={unit}>
-                            <SelectTrigger id="unit">
+                            <SelectTrigger id="unit" className="h-14 rounded-2xl border-transparent bg-card px-4 text-lg">
                                 <SelectValue/>
                             </SelectTrigger>
                             <SelectContent>
@@ -423,18 +432,18 @@ function AddItemContent() {
                 <div className="grid grid-cols-2 gap-4">
                     <div className="space-y-2">
                         <Label htmlFor="quantity">Quantity (pills)</Label>
-                        <Input id="quantity" type="number" value={quantity} onChange={(e) => setQuantity(Number(e.target.value))} min="1" required />
+                        <Input id="quantity" type="number" inputMode="numeric" className="h-14 rounded-2xl border-transparent bg-card text-center text-lg font-semibold" value={quantity} onChange={(e) => setQuantity(Number(e.target.value))} min="1" required />
                     </div>
                     <div className="space-y-2">
                         <Label htmlFor="dosage">Dosage (per day)</Label>
-                        <Input id="dosage" type="number" value={dosage} onChange={(e) => setDosage(Number(e.target.value))} min="1" />
+                        <Input id="dosage" type="number" className="h-14 rounded-2xl border-transparent bg-card text-center text-lg font-semibold" value={dosage} onChange={(e) => setDosage(Number(e.target.value))} min="1" />
                     </div>
                 </div>
               )}
 
               {category === 'Medicine' && (
                 <div className="space-y-4">
-                  <div className="flex items-center justify-between rounded-lg border p-4">
+                  <div className="flex min-h-14 items-center justify-between rounded-2xl bg-card px-4 py-3">
                       <div className="space-y-0.5">
                         <Label htmlFor="dailyAlert" className="font-medium">Enable consumption reminders</Label>
                         <p className="text-xs text-muted-foreground">Set reminders for each dose.</p>
@@ -442,12 +451,12 @@ function AddItemContent() {
                       <Switch id="dailyAlert" checked={dailyAlert} onCheckedChange={setDailyAlert} />
                   </div>
                   {dailyAlert && (
-                     <div className="space-y-4 rounded-lg border p-4">
+                     <div className="space-y-4 rounded-2xl bg-card p-4">
                         <Label>Reminder Times</Label>
                         {reminderTimes.map((time, index) => (
                             <div key={index} className="flex items-center gap-2">
                                <Clock className="w-4 h-4 text-muted-foreground"/>
-                               <Input id={`reminderTime-${index}`} type="time" value={time} onChange={(e) => handleReminderTimeChange(index, e.target.value)} required />
+                               <Input id={`reminderTime-${index}`} type="time" className="h-14 rounded-2xl border-transparent bg-background px-4 text-lg" value={time} onChange={(e) => handleReminderTimeChange(index, e.target.value)} required />
                             </div>
                         ))}
                       </div>
@@ -464,27 +473,27 @@ function AddItemContent() {
                 <div className="space-y-6">
                   <div className="space-y-2">
                     <Label htmlFor="expiryDate">Expiry Date (Optional)</Label>
-                    <Input id="expiryDate" type="date" value={expiryDate} onChange={(e) => setExpiryDate(e.target.value)} />
+                    <Input id="expiryDate" type="date" className="h-14 rounded-2xl border-transparent bg-card px-4 text-lg" value={expiryDate} onChange={(e) => setExpiryDate(e.target.value)} />
                     {barcode && !expiryDate && <p className="text-xs text-muted-foreground">Barcodes don't include the expiry date. Copy it from the pack.</p>}
                   </div>
 
                   <div className="space-y-2">
                     <Label htmlFor="lowStockThreshold">Low Stock Alert Threshold (Optional)</Label>
-                    <Input id="lowStockThreshold" type="number" value={lowStockThreshold} onChange={(e) => setLowStockThreshold(e.target.value === '' ? '' : Number(e.target.value))} placeholder="e.g., 5" />
+                    <Input id="lowStockThreshold" type="number" className="h-14 rounded-2xl border-transparent bg-card px-4 text-lg" value={lowStockThreshold} onChange={(e) => setLowStockThreshold(e.target.value === '' ? '' : Number(e.target.value))} placeholder="e.g., 5" />
                   </div>
 
                   <div className="space-y-2">
                     <Label htmlFor="receipt">Image (Optional)</Label>
-                    <Input key={fileInputKey} id="receipt" type="file" accept="image/*" onChange={(e) => setReceipt(e.target.files ? e.target.files[0] : null)} className="flex-1" />
+                    <Input key={fileInputKey} id="receipt" type="file" accept="image/*" onChange={(e) => setReceipt(e.target.files ? e.target.files[0] : null)} className="h-14 flex-1 rounded-2xl border-transparent bg-card px-4 py-3.5" />
                   </div>
                 </div>
               )}
 
-              <Button type="submit" className="h-12 w-full rounded-xl bg-emerald-500 text-base font-bold hover:bg-emerald-600" disabled={isUploading || isSaving}>
+              <Button type="submit" className="h-14 w-full rounded-full bg-primary text-lg font-semibold text-primary-foreground hover:bg-primary" disabled={isUploading || isSaving}>
                 {isSaving || isUploading ? 'Saving...' : editId ? 'Update item' : `Add ${category}`}
               </Button>
               {!linkedId && (
-                <Button type="button" variant="outline" onClick={saveAndScanNext} className="h-12 w-full gap-2 rounded-xl text-base font-bold" disabled={isUploading || isSaving}>
+                <Button type="button" variant="outline" onClick={saveAndScanNext} className="h-12 w-full gap-2 rounded-full border border-border text-base font-semibold text-foreground" disabled={isUploading || isSaving}>
                   <ScanBarcode className="h-5 w-5" /> Save & scan next
                 </Button>
               )}

@@ -3,6 +3,7 @@
 import { logger } from '@/lib/logger';
 import { useEffect, useMemo, useState, useRef } from 'react';
 import { useRouter } from 'next/navigation';
+import { backTo } from '@/lib/nav-stack';
 import { CalendarIcon, Minus, Plus } from 'lucide-react';
 import { format } from 'date-fns';
 import { addRental, Customer, getAllCustomers, RentalItem } from '@/firebase/kirayabook/firestore-service';
@@ -156,7 +157,7 @@ export function RentalForm() {
     <div className="min-h-screen bg-background text-foreground">
       <PageHeader title="New Rental" subtitle="Rental" />
       <LoadingOverlay show={isSaving} message="Saving rental..." />
-      <SuccessOverlay show={success} message="Rental created" onDone={() => router.push('/kirayabook/rentals')} />
+      <SuccessOverlay show={success} message="Rental created" onDone={() => backTo(router, '/kirayabook/rentals')} />
 
       <main className="px-4 py-5 pb-44">
         {error && (

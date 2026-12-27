@@ -2,11 +2,12 @@
 
 import { Suspense, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { ArrowLeft, ArrowRight, Loader2, NotebookPen } from 'lucide-react';
+import { backTo } from '@/lib/nav-stack';
+import { ArrowLeft, ArrowRight, Check, Loader2, NotebookPen } from 'lucide-react';
 import { PageHeader } from '@/components/ui/page-header';
 import { withAuth } from '@/components/Auth/with-auth';
 import { BrandLoader } from '@/components/app/brand-loader';
-import { Bi, ErrorNote, Keypad, chip, fieldClass } from '@/components/apps/shared';
+import { Bi, ErrorNote, Keypad, chip, fieldClass, pill } from '@/components/apps/shared';
 import { useAuthUser } from '@/firebase/auth/use-auth-user';
 import { addMoneyEntry, type MoneyType } from '@/firebase/apps/household';
 import { dayKey, dayLabel, monthKey, rupees } from '@/lib/dates';
@@ -64,7 +65,7 @@ function AddMoneyContent() {
       } catch {
         /* storage unavailable: saved, just without the Undo bar */
       }
-      router.push('/money');
+      backTo(router, '/money');
     } catch (err) {
       logger.error('Saving money entry failed', err);
       setError('Not saved. Check the internet connection and tap again.');
@@ -81,32 +82,28 @@ function AddMoneyContent() {
 
         {step === 1 ? (
           <>
-            <div className="grid grid-cols-2 gap-1 rounded-2xl bg-secondary p-1" role="group" aria-label="Type">
+            <div className="flex overflow-hidden rounded-full border border-border" role="group" aria-label="Type">
               {(['expense', 'income'] as const).map((t) => (
                 <button
                   key={t}
                   type="button"
                   aria-pressed={type === t}
                   onClick={() => setType(t)}
-                  className={`min-h-14 rounded-xl font-bold transition-colors ${
-                    type === t ? (t === 'income' ? 'bg-ok text-white' : 'bg-destructive text-white') : 'text-muted-foreground'
+                  className={`flex min-h-12 flex-1 items-center justify-center gap-2 font-semibold transition-colors ${
+                    type === t ? 'bg-tint text-tint-foreground' : 'text-muted-foreground'
                   }`}
                 >
+                  {type === t && <Check className="h-5 w-5" aria-hidden />}
                   <Bi en={t === 'income' ? 'Came in' : 'Spent'} ta={t === 'income' ? 'வரவு' : 'செலவு'} className="items-center" />
                 </button>
               ))}
             </div>
 
-            <p className="px-1 font-semibold">
-              Step 1 of 2 · How much? <span className="text-base font-medium text-muted-foreground">படி 1 · எவ்வளவு?</span>
+            <p className="px-1 text-base font-semibold">
+              How much? <span className="font-medium text-muted-foreground">எவ்வளவு?</span>
             </p>
             <Keypad value={amount} onChange={setAmount} unit="₹" quick={QUICK[type]} decimal={false} />
-            <button
-              type="button"
-              disabled={!(value > 0)}
-              onClick={() => setStep(2)}
-              className="flex h-16 w-full items-center justify-center gap-3 rounded-2xl bg-primary text-xl font-bold text-primary-foreground shadow-sm disabled:opacity-40"
-            >
+            <button type="button" disabled={!(value > 0)} onClick={() => setStep(2)} className={`${pill('filled', 'lg')} w-full`}>
               <Bi en="Next" ta="அடுத்து" className="items-end" />
               <ArrowRight className="h-6 w-6" aria-hidden />
             </button>
@@ -114,15 +111,15 @@ function AddMoneyContent() {
         ) : (
           <>
             <div className="flex items-center justify-between gap-3">
-              <button type="button" onClick={() => setStep(1)} className="flex min-h-14 items-center gap-2 rounded-2xl bg-secondary px-4 text-xl font-bold tabular-nums">
+              <button type="button" onClick={() => setStep(1)} className={`${pill('tonal')} tabular-nums`}>
                 <ArrowLeft className="h-5 w-5" aria-hidden />
                 {rupees(value)}
               </button>
-              <span className="text-base text-muted-foreground">Step 2 of 2 · படி 2</span>
+              <span className="text-sm font-medium text-muted-foreground">Change · மாற்று</span>
             </div>
 
-            <p className="px-1 font-semibold">
-              Tap what it was for. It saves. <span className="block text-base font-medium text-muted-foreground">எதற்கு? தொட்டால் சேமிக்கும்</span>
+            <p className="px-1 text-base font-semibold">
+              What for? Tap to save. <span className="block text-sm font-medium text-muted-foreground">எதற்கு? தொட்டால் சேமிக்கும்</span>
             </p>
 
             <div className="flex flex-wrap gap-2" role="group" aria-label="When">
@@ -135,26 +132,24 @@ function AddMoneyContent() {
               {date !== dayKey() && date !== yesterday() && <span className={`${chip(true)} inline-flex items-center`}>{dayLabel(date)}</span>}
             </div>
 
-            <div className="grid grid-cols-3 gap-2">
-              {MONEY_CATEGORIES[type].map((c) => {
-                const Icon = c.icon;
-                return (
+            <ul className="grid grid-cols-2 gap-2">
+              {MONEY_CATEGORIES[type].map((c) => (
+                <li key={c.en}>
                   <button
-                    key={c.en}
                     type="button"
                     disabled={saving !== null}
                     onClick={() => save(c.en)}
-                    className={`flex h-[6.5rem] flex-col items-center justify-center gap-1 rounded-2xl px-1 text-center transition-all active:scale-[0.97] disabled:opacity-60 ${
-                      saving === c.en ? 'bg-primary text-primary-foreground' : 'bg-card ring-2 ring-border'
-                    }`}
+                    className="flex min-h-16 w-full items-center gap-2 rounded-2xl bg-card px-4 py-2 text-left active:bg-tint disabled:opacity-60"
                   >
-                    {saving === c.en ? <Loader2 className="h-7 w-7 animate-spin" aria-hidden /> : <Icon className="h-7 w-7 text-primary" aria-hidden />}
-                    <span className="w-full truncate text-base font-bold leading-tight">{c.en}</span>
-                    <span className="w-full truncate text-sm font-medium opacity-80">{c.ta}</span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate font-semibold">{c.en}</span>
+                      <span className="block truncate text-sm text-muted-foreground">{c.ta}</span>
+                    </span>
+                    {saving === c.en && <Loader2 className="h-5 w-5 shrink-0 animate-spin text-primary" aria-hidden />}
                   </button>
-                );
-              })}
-            </div>
+                </li>
+              ))}
+            </ul>
 
             {noteOpen ? (
               <label className="block space-y-2">
@@ -162,7 +157,7 @@ function AddMoneyContent() {
                 <input value={note} onChange={(e) => setNote(e.target.value)} maxLength={80} className={fieldClass} />
               </label>
             ) : (
-              <button type="button" onClick={() => setNoteOpen(true)} className="flex min-h-14 items-center gap-2 rounded-2xl px-2 font-semibold text-primary">
+              <button type="button" onClick={() => setNoteOpen(true)} className="flex min-h-14 items-center gap-2 rounded-xl px-2 font-semibold text-primary">
                 <NotebookPen className="h-5 w-5" aria-hidden /> Add a note · குறிப்பு
               </button>
             )}

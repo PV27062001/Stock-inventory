@@ -1,5 +1,6 @@
 package in.sriamman.app;
 
+import android.content.Intent;
 import android.os.Bundle;
 import android.os.SystemClock;
 import android.webkit.WebView;
@@ -7,6 +8,7 @@ import android.webkit.WebView;
 import androidx.core.splashscreen.SplashScreen;
 
 import com.getcapacitor.BridgeActivity;
+import com.getcapacitor.PluginHandle;
 import com.getcapacitor.WebViewListener;
 
 public class MainActivity extends BridgeActivity {
@@ -34,7 +36,11 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(SystemBarsPlugin.class);
         // Local plugin: Google's native barcode scanner (see NativeBarcodePlugin).
         registerPlugin(NativeBarcodePlugin.class);
+        // Local plugin: reminders, alarms and their buttons (see ReminderPlugin).
+        registerPlugin(ReminderPlugin.class);
         super.onCreate(savedInstanceState);
+        forwardReminderIntent(getIntent());
+        setIntent(new Intent()); // a recreate must not replay the reminder action
 
         // Before the first page paints, the WebView shows the page colour from the last visit
         // (light or dark, saved by SystemBarsPlugin), never black.
@@ -49,5 +55,21 @@ public class MainActivity extends BridgeActivity {
                 markPageReady();
             }
         });
+    }
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        forwardReminderIntent(intent);
+        setIntent(new Intent());
+    }
+
+    /** A tap on a reminder (or one of its buttons) carries extras; hand them to the plugin. */
+    private void forwardReminderIntent(Intent intent) {
+        if (intent == null || getBridge() == null) return;
+        PluginHandle handle = getBridge().getPlugin("Reminder");
+        if (handle != null && handle.getInstance() instanceof ReminderPlugin) {
+            ((ReminderPlugin) handle.getInstance()).handleIntent(intent);
+        }
     }
 }

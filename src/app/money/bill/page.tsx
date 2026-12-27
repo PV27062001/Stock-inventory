@@ -2,6 +2,7 @@
 
 import { Suspense, useEffect, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
+import { backTo } from '@/lib/nav-stack';
 import { Loader2, Trash2 } from 'lucide-react';
 import { HeaderButton, PageHeader } from '@/components/ui/page-header';
 import { withAuth } from '@/components/Auth/with-auth';
@@ -56,7 +57,7 @@ function BillFormContent() {
     setError('');
     try {
       await saveBill(user.uid, { name: finalName, category: category || 'Other', amount: Math.round(Number(amount) * 100) / 100, dueDay: day }, id);
-      router.push('/money/bills');
+      backTo(router, '/money/bills');
     } catch (err) {
       logger.error('Saving bill failed', err);
       setError('Not saved. Check the internet connection and try again.');
@@ -68,7 +69,7 @@ function BillFormContent() {
     if (!user || !id || !window.confirm(`Delete the bill "${finalName}"? Past payments stay in their months.`)) return;
     try {
       await deleteBill(user.uid, id);
-      router.push('/money/bills');
+      backTo(router, '/money/bills');
     } catch (err) {
       logger.error('Deleting bill failed', err);
       setError('Not deleted. Check the internet connection and try again.');

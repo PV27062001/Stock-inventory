@@ -20,12 +20,12 @@ export function withAuth<P extends object>(Component: React.ComponentType<P>) {
     useEffect(() => {
       if (loading) return;
       if (!user) {
-        router.push('/login');
+        router.replace('/login');
         return;
       }
       // Catches the redirect sign-in flow, which can't be checked at call time.
       if (!allowed) {
-        signOut().finally(() => router.push('/login?denied=1'));
+        signOut().finally(() => router.replace('/login?denied=1'));
       }
     }, [loading, user, allowed, router]);
 

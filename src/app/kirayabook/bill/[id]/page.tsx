@@ -6,7 +6,7 @@ import { useParams } from 'next/navigation';
 import { Download, Printer, Share2 } from 'lucide-react';
 import { HeaderButton, PageHeader } from '@/components/ui/page-header';
 import { getRental, getCustomerById, type Rental, type Customer } from '@/firebase/kirayabook/firestore-service';
-import { BrandLoader } from '@/components/app/brand-loader';
+import { DataLoader } from '@/components/app/brand-loader';
 import { PrintableBill } from '@/components/kirayabook/printable-bill';
 import { buildPrintableBill } from '@/lib/printable-bill';
 import { billNo } from '@/lib/bill';
@@ -96,7 +96,13 @@ export default function RentalBillPage() {
     }
   };
 
-  if (isLoading) return <BrandLoader label="Loading bill…" />;
+  if (isLoading) return (
+      // The header stays while loading, so Back always works.
+      <div className="min-h-screen bg-background">
+        <PageHeader title="Rental Bill" />
+        <DataLoader label="Loading bill…" />
+      </div>
+    );
   if (error) return <div className="text-center p-10 text-destructive">{error}</div>;
   if (!rental) return <div className="text-center p-10 text-muted-foreground">Rental data not available.</div>;
 

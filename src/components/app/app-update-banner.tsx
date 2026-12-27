@@ -45,18 +45,18 @@ export function AppUpdateBanner() {
 
   return (
     <div className="fixed bottom-28 left-1/2 z-50 w-[calc(100%-2rem)] max-w-md -translate-x-1/2">
-      <div className="flex items-center gap-3 rounded-2xl border border-border bg-card p-3 shadow-elevated">
-        <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-[#4C9AFF] to-[#1A73E8] text-white">
+      <div className="flex items-center gap-3 rounded-3xl bg-card p-3 shadow-elevated">
+        <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-tint text-tint-foreground">
           <Download className="h-5 w-5" />
         </div>
         <div className="flex-1">
-          <p className="text-sm font-semibold text-foreground">New app version available</p>
-          <p className="text-xs text-muted-foreground">Install the latest APK to keep everything working</p>
+          <p className="text-base font-semibold text-foreground">New app version available</p>
+          <p className="text-sm text-muted-foreground">Install the latest APK to keep everything working</p>
         </div>
         <button
           onClick={dismiss}
           aria-label="Dismiss"
-          className="flex h-6 w-6 items-center justify-center rounded-lg text-muted-foreground hover:bg-secondary"
+          className="flex h-12 w-12 items-center justify-center rounded-full text-muted-foreground hover:bg-background"
         >
           <X className="h-4 w-4" />
         </button>
