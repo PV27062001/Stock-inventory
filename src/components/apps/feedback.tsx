@@ -2,13 +2,14 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Check, Loader2 } from 'lucide-react';
+import { playTaskDone } from '@/lib/task-sound';
 
 /**
  * Shared feedback for every app (SPEC §5): a calm "done" screen and the Undo bar.
  * Classic look: neutral card surfaces, one ticked circle, no confetti. Tokens only.
  */
 
-const DONE_MS = 2500;
+const DONE_MS = 1800;
 const UNDO_MS = 5000;
 
 /** Full-screen confirmation: ticked circle, title, detail, Done. Closes by itself after 2.5 s. */
@@ -23,6 +24,7 @@ export function DoneScreen({ open, title, detail, onClose }: { open: boolean; ti
     } catch {
       /* haptics are optional */
     }
+    playTaskDone(); // a soft chime when a task is finished (off when Sound is off in Settings)
     const t = setTimeout(() => closeRef.current(), DONE_MS);
     return () => clearTimeout(t);
   }, [open]);

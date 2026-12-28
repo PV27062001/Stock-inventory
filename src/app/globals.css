@@ -399,18 +399,20 @@ header.sticky {
   transform: scale(0.96);
 }
 
+@keyframes done-fade { from { opacity: 0; } to { opacity: 1; } }
 @media (prefers-reduced-motion: reduce) {
-  .done-circle, .done-ring, .done-dot, .done-rise,
-  .screen-enter, .screen-enter main > *,
-  .nav-pill, .sheet-overlay[data-state='open'], .sheet-panel[data-state='open'], .snack-in > * {
+  /* "Reduce motion" keeps gentle cross-fades (opacity only — safe for vestibular sensitivity) and the
+     light press on tap, so the app still feels smooth like well-made apps, and only drops MOVEMENT
+     (slides, rises, spring pops). Screens cross-fade in; sheets and the success tick fade, not slide. */
+  .screen-enter { animation-duration: 0.14s; }                     /* keep the opacity fade in */
+  .sheet-overlay[data-state='open'] { animation-duration: 0.12s; } /* keep the backdrop fade */
+  .done-circle { animation: done-fade 0.14s ease both !important; }
+  .screen-enter main > *,
+  .done-rise, .nav-pill, .sheet-panel[data-state='open'], .snack-in > * {
     animation: none !important;
   }
   .done-ring, .done-dot { display: none; }
   .done-tick { animation: none; stroke-dashoffset: 0; }
-  :root:not([data-module='ledger']) button:not(:disabled):active,
-  :root:not([data-module='ledger']) a:active {
-    transform: none;
-  }
 }
 
 /* ---- Veedu logo (src/components/app/veedu-mark.tsx). Target design:

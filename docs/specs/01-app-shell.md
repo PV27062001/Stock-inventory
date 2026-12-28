@@ -115,3 +115,14 @@ banners, and notifications.
   used them switched at once with no per-file change; `AuthGate` and `/` show `ScreenSkeleton` instead
   of `BrandLoader`. `BrandLoader` stays only on the sign-in screen. Proven in the harness: a loading
   Money screen shows shimmer blocks and no icon (`pw-e2e/motion-shot.spec.ts`).
+
+## Reduce-motion keeps the smoothness; a sound on finishing a task (28 Dec 2026)
+- **Reduce motion = gentle cross-fades, not "off".** Owner: on reduce-motion everything snapped, yet
+  other apps still felt smooth. Correct behaviour (and what good apps do): under
+  `prefers-reduced-motion` keep opacity cross-fades and the light press on tap (not vestibular), and
+  drop only MOVEMENT — slides, rises, spring pops. So screens still cross-fade in and sheets/the
+  success tick fade without sliding (globals.css reduce-motion block; `.screen-enter` keeps its fade).
+- **Finish sound.** `src/lib/task-sound.ts` plays a soft three-note chime (Web Audio, no files) from
+  one place — `DoneScreen` — so every finished task (Taken, Paid, milk Saved) chimes the same. Off
+  when **Settings → Sound** is off (`veedu-sound`); the phone needs one tap first (browser rule). The
+  done screen now clears in 1.8 s (was 2.5 s).

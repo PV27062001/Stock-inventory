@@ -13,7 +13,7 @@ expires, and medicine reminders.
 | `/inventory` | Stock home (`ModuleHeader`: Apps top-left, Settings top-right): a "N items running low" answer card, search, category chips, then every item in one grey list card (v3: letter avatar, Tamil name, status as coloured text, round − / + stepper with a tinted +). A quantity change or delete shows an Undo bar; a 56px Add button sits bottom-right. No bottom nav. Rates and power news moved to Gold & Power (`/gold-power`, spec 04). |
 | `/add-item` | Add or edit an item. `?id=` edits an existing one. |
 | `/add` | Receipt scan: photo of a bill, read by AI (Genkit + Gemini 2.5 Flash), items added from it. |
-| `/alerts` | Low-stock and today's medicine-reminder alerts. |
+| `/alerts` | **"To buy"** — only items at or below their low-stock threshold. (28 Dec 2026: it used to also list today's medicine reminders, and `AlertProvider` fired a browser notification for every medicine time whenever inventory changed — so Buy in Stock popped a "take your dose" notice. `useAlerts` is now low-stock only, `AlertProvider` is a pass-through, and reminders stay native, see spec 12.) |
 
 ## Add / edit item (`src/app/(app)/add-item/page.tsx`)
 - Grocery is selected by default; Medicine is one tap. A large Scan button is first (see 03).

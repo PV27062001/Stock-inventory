@@ -9,13 +9,14 @@ import { Button } from '@/components/ui/button';
 import { Switch } from '@/components/ui/switch';
 import { Label } from '@/components/ui/label';
 import { Input } from '@/components/ui/input';
-import { Moon, User, LogOut, ChevronRight, Plus, Mail, Bell, Check, LayoutGrid, AlarmClock, ShieldCheck } from 'lucide-react';
+import { Moon, User, LogOut, ChevronRight, Plus, Mail, Bell, Check, LayoutGrid, AlarmClock, ShieldCheck, Volume2 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { useUser } from '@/firebase';
 import { signOut } from '@/firebase/auth/auth-service';
 import { useDarkMode } from '@/hooks/use-dark-mode';
 import { useNotifications } from '@/hooks/use-notifications';
+import { isSoundOn, setSoundOn, playTaskDone } from '@/lib/task-sound';
 import { useStartPage, type StartPage } from '@/hooks/use-start-page';
 import { MODULES } from '@/modules/registry';
 import { PageHeader } from '@/components/ui/page-header';
@@ -29,6 +30,8 @@ function SettingsPage() {
   const { user } = useUser();
   const { isDark, setDark } = useDarkMode();
   const { permission, requestPermission, enabled, setEnabled } = useNotifications();
+  const [sound, setSound] = useState(true);
+  useEffect(() => setSound(isSoundOn()), []);
   const { startPage, setStartPage } = useStartPage();
 
   // The launcher's "Opens first … Change" links here; the page renders after sign-in, so scroll then.
@@ -206,6 +209,23 @@ function SettingsPage() {
               ) : (
                 <Button onClick={requestPermission} className="h-12 rounded-full px-5 font-semibold">Enable</Button>
               )}
+            </div>
+
+            <div className="flex min-h-16 items-center gap-3 px-4 py-3">
+              <IconBadge icon={Volume2} tone="muted" />
+              <span className="min-w-0 flex-1">
+                <span className="block text-base font-semibold">Sound</span>
+                <span className="block text-sm text-muted-foreground">ஒலி · a soft chime when a task is done</span>
+              </span>
+              <Switch
+                checked={sound}
+                onCheckedChange={(on) => {
+                  setSound(on);
+                  setSoundOn(on);
+                  if (on) playTaskDone();
+                }}
+                aria-label="Sound"
+              />
             </div>
 
             <div className="flex min-h-16 items-center gap-3 px-4 py-3">
