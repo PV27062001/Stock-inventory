@@ -535,9 +535,20 @@ header.sticky {
 /* A number that just changed (time in the sheet, tablets at home) settles in. */
 .med-tick-num { display: inline-block; animation: med-num 0.28s cubic-bezier(.2, 0, 0, 1); }
 @keyframes med-num { from { opacity: 0.3; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+
+/* Analog clock time picker (src/components/medicines/clock-picker.tsx). */
+.clock-dial { box-shadow: inset 0 0 0 1px hsl(var(--border)); touch-action: manipulation; }
+.clock-center { pointer-events: none; position: absolute; left: 50%; top: 50%; height: 0.6rem; width: 0.6rem; margin: -0.3rem 0 0 -0.3rem; border-radius: 9999px; background: hsl(var(--primary)); z-index: 2; }
+/* The hand is a full-size layer rotated about the centre; the line grows up from the middle. */
+.clock-hand { pointer-events: none; position: absolute; inset: 0; z-index: 1; transform-origin: 50% 50%; transition: transform 0.42s cubic-bezier(.34, 1.4, .5, 1); }
+.clock-hand-line { position: absolute; left: 50%; top: 9%; height: 41%; width: 2px; margin-left: -1px; background: hsl(var(--primary)); border-radius: 2px; }
+.clock-hand-knob { position: absolute; left: 50%; top: 9%; height: 2.75rem; width: 2.75rem; margin: -1.375rem 0 0 -1.375rem; border-radius: 9999px; background: hsl(var(--tint)); box-shadow: 0 0 0 2px hsl(var(--primary)); }
+.clock-num { z-index: 2; }
+.clock-num:active { transform: translate(-50%, -50%) scale(0.92); }
+
 @media (prefers-reduced-motion: reduce) {
   .med-check[data-on='true'], .med-tile[aria-pressed='true'] [data-tick], .med-step-next, .med-step-back, .med-tick-num { animation: none; }
-  .med-progress > i, .med-ring-arc, .med-bar > i, .med-switch::after { transition: none; }
+  .med-progress > i, .med-ring-arc, .med-bar > i, .med-switch::after, .clock-hand { transition: none; }
 }
 
 /* Printable A5 rental bill (see src/components/kirayabook/printable-bill.tsx). */

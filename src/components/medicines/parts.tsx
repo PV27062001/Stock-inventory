@@ -3,7 +3,8 @@
 import { useEffect, useState } from 'react';
 import { Check, Moon, Sun, Sunrise, Sunset, type LucideIcon } from 'lucide-react';
 import { BiLabel, BottomSheet } from '@/components/apps/shared';
-import { TOD, addMinutes, clockLabel, type TimeOfDay } from '@/lib/medicine-times';
+import { TOD, clockLabel, type TimeOfDay } from '@/lib/medicine-times';
+import { ClockPicker } from '@/components/medicines/clock-picker';
 
 /** Icon for each time of day. */
 export const TOD_ICON: Record<TimeOfDay, LucideIcon> = { m: Sunrise, a: Sun, e: Sunset, n: Moon };
@@ -74,29 +75,18 @@ export function TimeSheet({
   if (!tod) return null;
   const t = TOD[tod];
   const Icon = TOD_ICON[tod];
-  const [time, ampm] = clockLabel(draft).split(' ');
   const quick = 'flex h-12 items-center justify-center rounded-2xl text-base font-semibold transition-colors';
   return (
     <BottomSheet open title={`${t.en} reminder`} description={`${t.ta} நினைவூட்டல் · for all ${t.en.toLowerCase()} tablets`} onClose={onClose}>
-      <div className="flex items-center justify-center gap-3 pt-1">
-        <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-tint text-tint-foreground">
-          <Icon className="h-6 w-6" aria-hidden />
+      <div className="mb-3 flex items-center justify-center gap-2 text-muted-foreground">
+        <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-tint text-tint-foreground">
+          <Icon className="h-5 w-5" aria-hidden />
         </span>
-        <p className="text-[3.5rem] font-bold leading-none tracking-tight tabular-nums" aria-live="polite">
-          <span key={draft} className="med-tick-num">{time}</span>
-          <span className="ml-1 text-2xl font-semibold text-muted-foreground">{ampm}</span>
-        </p>
+        <span className="text-base font-semibold">{t.en} · {t.ta}</span>
       </div>
-      <div className="mt-4 grid grid-cols-2 gap-2.5">
-        <button type="button" onClick={() => setDraft(addMinutes(draft, -15))} className="med-card h-16 text-lg font-semibold active:scale-[0.97]">
-          − 15 min
-        </button>
-        <button type="button" onClick={() => setDraft(addMinutes(draft, 15))} className="med-card h-16 text-lg font-semibold active:scale-[0.97]">
-          + 15 min
-        </button>
-      </div>
-      <div className="mt-2.5 grid grid-cols-3 gap-2">
-        {t.quick.map((q) => (
+      <ClockPicker value={draft} onChange={setDraft} />
+      <div className="mt-3 grid grid-cols-3 gap-2">
+        {t.quick.filter((_, i) => i % 2 === 1).map((q) => (
           <button
             key={q}
             type="button"

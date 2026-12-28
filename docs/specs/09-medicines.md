@@ -66,3 +66,15 @@ screen, big targets, no technical words, Tamil throughout.
   medicines "Bought more" and its Undo; screens show a count below 0 as 0.
 - `useInventory` keeps items only after a real read (or the kept copy), never an empty list from a
   failed first read. Sign-out clears the kept items in memory (`clearInventoryKept`).
+
+## Clock time picker and snappier tick (28 Dec 2026)
+- The reminder time sheet (change a time of day from the Medicines home) now has an **analog clock
+  picker** (`src/components/medicines/clock-picker.tsx`): the big time shows at the top (tap the hour
+  or minute to choose which the dial sets, with AM/PM); tap an hour on the dial, then a minute; the
+  hand sweeps to each choice (CSS transition). Below it, three common times for that time of day stay
+  as a one-tap fast path, then Ring the phone and Save. Tap targets are ≥ 44px and there is no
+  dragging, so it works for older hands; the whole sheet fits a phone at 320–412px (no scroll).
+- The "I took them" / reminder-Taken success tick (`DoneScreen`) is snappier: it clears after 1.8 s
+  (was 2.5 s), a GPay-style confirmation.
+- Verified in the harness: pick hour→minute updates the time and moves the hand; AM/PM switches; a
+  common-time chip and Save work; no horizontal overflow at 320px (screenshot checked). `pw-e2e/clock.spec.ts`.

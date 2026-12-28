@@ -129,3 +129,16 @@ screen open both reach the phone. Before fix 1 the same harness showed `Reminder
 - Sign-out also clears `reminders-late-v1`, and clears everything kept before signing out.
 - Proof: `npm test` 17 logic tests; harness end-to-end 11 tests (`pw-e2e`), including "an outside link
   never leaves the app" and weak signal (phone told in 2.0 s with 4 s reads).
+
+## Taken sticks even when taken early (bug fix, 28 Dec 2026)
+- Bug (owner, on APK 2.1): a medicine reminder still popped up after Taken — worst when the medicine
+  was taken BEFORE its scheduled time. Cause: `keepServerDoses` dropped a local Taken mark as soon as
+  a *later* server read began, but on a slow connection that read can finish before this phone's own
+  Taken write reaches the server. The mark was thrown away too early, the next re-arm saw the dose as
+  not taken, and `buildReminders` scheduled the ring for today.
+- Fix (`src/lib/dose-id.ts`): a local tap now counts over the server's list until a server read
+  actually AGREES with it (the write landed, so the mark is redundant), or until the mark is older
+  than 10 minutes (by then the write has surely propagated, so a server that still disagrees was
+  changed on another phone, which then wins). Reconcile by agreement, not by "a read started after
+  the tap". New tests lock it, including "take a dose before its time on a slow write → does not ring
+  today" (`tests/reminders.spec.ts`, 18 logic tests pass).

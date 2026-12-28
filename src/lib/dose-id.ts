@@ -3,12 +3,16 @@ export const doseId = (date: string, itemId: string, slot: string) => `${date}_$
 
 /**
  * Taken / not-taken marks made on this phone today, kept in localStorage the moment they are tapped
- * (spec 12 "Taken stops the alarm"). A tap counts over the server's list only until a server read
- * that started after it comes back (that read includes the tap, or a later change made on another
- * phone, which then wins). So a Taken stops today's ring even offline or on a slow connection, and
- * an Undo on another phone is not overruled for the rest of the day.
+ * (spec 12 "Taken stops the alarm"). A tap counts over the server's list until a server read actually
+ * AGREES with it (the write has reached the server, so the mark is now redundant), or until the mark
+ * is older than EXPIRE_MS (by then the write has surely propagated, so a server that still disagrees
+ * was changed on another phone, which then wins). Reconciling by agreement — not by "a read started
+ * after the tap" — is what makes a Taken stick: a read can finish before this phone's own write
+ * reaches the server (slow signal, or taking the medicine before its time), and must not drop the tap.
  */
 const LOCAL_KEY = 'doses-marked-v1';
+// A tap only counts for this long before the server's answer takes over (covers write propagation).
+const EXPIRE_MS = 10 * 60 * 1000;
 // ids: taps on this phone (taken, time of the tap); server: the last list of today's taken doses read.
 type Mark = { taken: boolean; at: number };
 type Marks = { date: string; ids: Record<string, Mark>; server?: string[] };
@@ -33,13 +37,19 @@ export function rememberDose(date: string, id: string, taken: boolean) {
 }
 
 /**
- * Keeps the server's list of a day's taken doses (read started at `readAt`), for when a later read is
- * too slow, and drops the taps made before that read began: the server's answer now decides them.
+ * Stores the server's list of a day's taken doses (the alarm sync falls back to it on a weak signal),
+ * and clears each local tap the server now AGREES with (redundant), or that has expired. A tap the
+ * server still disagrees with — because this phone's own write hasn't landed yet — is kept.
  */
-export function keepServerDoses(date: string, ids: string[], readAt: number) {
+export function keepServerDoses(date: string, ids: string[], now: number = Date.now()) {
   try {
     const m = readMarks();
-    const left = Object.fromEntries(Object.entries(m?.date === date ? m.ids : {}).filter(([, k]) => k.at >= readAt));
+    const has = new Set(ids);
+    const left = Object.fromEntries(
+      Object.entries(m?.date === date ? m.ids : {}).filter(
+        ([id, k]) => has.has(id) !== k.taken && now - k.at <= EXPIRE_MS, // keep only: server disagrees AND not expired
+      ),
+    );
     localStorage.setItem(LOCAL_KEY, JSON.stringify({ date, ids: left, server: ids }));
   } catch {
     /* storage unavailable */
@@ -50,11 +60,12 @@ export function keepServerDoses(date: string, ids: string[], readAt: number) {
  * Today's taken dose ids: the server's list (or, when the read did not come back in time, the last
  * one kept), corrected by what was tapped on this phone today.
  */
-export function takenToday(date: string, serverIds: Iterable<string> | null): Set<string> {
+export function takenToday(date: string, serverIds: Iterable<string> | null, now: number = Date.now()): Set<string> {
   const m = readMarks();
   const out = new Set(serverIds ?? (m?.date === date ? m.server ?? [] : []));
   if (m?.date === date) {
     for (const [id, k] of Object.entries(m.ids)) {
+      if (now - k.at > EXPIRE_MS) continue; // expired: the server's answer decides this one
       if (k.taken) out.add(id);
       else out.delete(id);
     }

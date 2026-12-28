@@ -149,19 +149,30 @@ test.describe('Taken tapped on this phone (works offline / before the save finis
     expect(nine.at).toBe(at(28, 9));
   });
 
-  test('Undo on another phone wins once a later server read comes back', () => {
-    rememberDose(TODAY, doseId(TODAY, 'eco', '09:00'), true); // Taken here
-    expect(takenToday(TODAY, null).has(doseId(TODAY, 'eco', '09:00'))).toBe(true);
-    // A read that started after the tap says it is not taken (undone on the other phone).
-    keepServerDoses(TODAY, [], Date.now() + 1);
-    expect(takenToday(TODAY, []).has(doseId(TODAY, 'eco', '09:00'))).toBe(false);
+  test('a Taken is kept while the server misses it (write in flight), then cleaned up when it agrees', () => {
+    const id = doseId(TODAY, 'eco', '09:00');
+    rememberDose(TODAY, id, true); // tapped here
+    keepServerDoses(TODAY, []); // a re-arm read that finished before the write landed: server missing it
+    expect(takenToday(TODAY, null).has(id)).toBe(true); // kept, not dropped
+    keepServerDoses(TODAY, [id]); // a later read now shows it; the redundant local mark is cleared
+    expect(takenToday(TODAY, null).has(id)).toBe(true); // still taken, now from the server
   });
 
-  test('a read that started BEFORE the tap does not undo the tap', () => {
-    const before = Date.now() - 50;
+  test('THE BUG: take a dose before its time on a slow write -> the reminder does not ring today', () => {
+    rememberDose(TODAY, doseId(TODAY, 'dolo', '09:00'), true);
     rememberDose(TODAY, doseId(TODAY, 'eco', '09:00'), true);
-    keepServerDoses(TODAY, [], before);
-    expect(takenToday(TODAY, []).has(doseId(TODAY, 'eco', '09:00'))).toBe(true);
+    keepServerDoses(TODAY, []); // the re-arm's server read finished before either write reached the server
+    const nine = byId(build([...takenToday(TODAY, null)]), 'med-m');
+    expect(nine.doneDate).toBe(TODAY);
+    expect(nine.at).toBe(at(28, 9)); // tomorrow 9:00, NOT today
+  });
+
+  test('after ~10 minutes a server that still disagrees wins (undo on another phone)', () => {
+    const id = doseId(TODAY, 'eco', '09:00');
+    rememberDose(TODAY, id, true);
+    const later = Date.now() + 11 * 60 * 1000;
+    keepServerDoses(TODAY, [], later); // a much later read still says not taken -> the mark has expired
+    expect(takenToday(TODAY, [], later).has(id)).toBe(false);
   });
 
   test("yesterday's taps are forgotten", () => {

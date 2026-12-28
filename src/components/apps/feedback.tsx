@@ -8,7 +8,7 @@ import { Check, Loader2 } from 'lucide-react';
  * Classic look: neutral card surfaces, one ticked circle, no confetti. Tokens only.
  */
 
-const DONE_MS = 2500;
+const DONE_MS = 1800;
 const UNDO_MS = 5000;
 
 /** Full-screen confirmation: ticked circle, title, detail, Done. Closes by itself after 2.5 s. */
