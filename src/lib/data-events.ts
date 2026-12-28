@@ -1,10 +1,9 @@
 /**
- * In-app "data changed" signals, so every part of the app sees a save straight away (spec 12
- * "Keeping alarms in step"). Without them each screen kept its own copy and the alarm sync only
- * caught up when the app came back to the front, so a dose marked Taken still rang.
+ * In-app "inventory changed" signal, so every screen (and the alarm sync) re-reads stock/medicine
+ * items after an add, edit or delete instead of keeping a stale copy. (Doses, milk and money are now
+ * live from Firestore's own cache, so they need no event — see spec 12 "One live source of truth".)
  */
 export const INVENTORY_CHANGED = 'inventory-changed';
-export const HOUSEHOLD_CHANGED = 'household-changed';
 
 const emit = (name: string, detail?: unknown) => {
   if (typeof window !== 'undefined') window.dispatchEvent(new CustomEvent(name, { detail }));
@@ -12,5 +11,3 @@ const emit = (name: string, detail?: unknown) => {
 
 /** An inventory item (stock or medicine) was added, changed or removed. `source` is the hook instance that did it. */
 export const inventoryChanged = (source: string) => emit(INVENTORY_CHANGED, { source });
-/** A dose, milk entry or milk setting was saved or removed. */
-export const householdChanged = () => emit(HOUSEHOLD_CHANGED);

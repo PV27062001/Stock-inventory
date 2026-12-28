@@ -53,9 +53,10 @@ screen, big targets, no technical words, Tamil throughout.
   the server on each open (a loading screen each time), and Medicines re-read today's ticks too.
 - `useInventory` keeps the items in memory and on the phone (`inventory-cache-v1`, one account) and
   shows them at once, refreshing quietly; changes made on a screen are kept. Medicines shows today's
-  ticks from the list kept on the phone (`keptTaken`, spec 12) and refreshes quietly. The reminder's
+  ticks from Firestore's live on-device cache (`useDosesForDay`, read-your-writes; spec 12), so a tap
+  shows at once and offline. The reminder's
   Taken link waits for the fresh list, so a tablet is never counted off the stock twice.
-- Sign-out removes `money-cache-v1`, `inventory-cache-v1` and `doses-marked-v1`.
+- Sign-out removes `money-cache-v1` and `inventory-cache-v1` (doses are no longer kept outside Firestore).
 - Taking several tablets ("I took them", or the reminder's Taken) marks them together, then updates
   the stock.
 - Measured in the harness with reads slowed to 1.5 s: second open of Medicines 30 ms, My medicines

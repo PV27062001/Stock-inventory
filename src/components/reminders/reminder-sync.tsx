@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useAuthUser } from '@/firebase/auth/use-auth-user';
 import { useInventory } from '@/firebase/firestore/use-inventory';
-import { getDosesForDay, getMilkMonth, getMilkSettings } from '@/firebase/apps/household';
+import { useDosesForDay, useMilkMonth, useMilkSettings } from '@/firebase/apps/use-doses';
 import { usePowerCuts } from '@/components/app/use-power-cuts';
 import { AREA_KEY, DEFAULT_AREA } from '@/lib/power-cuts';
 import { slotsFor } from '@/lib/medicine-doses';
@@ -12,19 +12,14 @@ import { onReminderAction, remindersAvailable, scheduleReminders } from '@/lib/n
 import { dayKey, monthKey } from '@/lib/dates';
 import { buildReminders, loadLate, loadReminderSettings, saveLate, REMINDERS_KEY, type ReminderSettings } from '@/lib/reminders';
 import { logger } from '@/lib/logger';
-import { HOUSEHOLD_CHANGED } from '@/lib/data-events';
-import { takenToday } from '@/lib/dose-id';
-
-// Last answer to "is today's milk saved?", used until the server answers.
-let lastMilk: { date: string; saved: boolean } | null = null;
-const milkSavedToday = (date: string, days: { id: string }[] | null) => {
-  if (days) lastMilk = { date, saved: days.some((m) => m.id === date) };
-  return lastMilk?.date === date && lastMilk.saved;
-};
 
 /**
- * Keeps the phone's alarms in step with the data: medicine times, the milk default and planned power cuts.
- * Renders nothing. Mounted once in the root layout. Does nothing in a browser or an older app.
+ * Keeps the phone's alarms in step with the data: medicine times, the milk default and planned power
+ * cuts. Renders nothing. Mounted once in the root layout. Does nothing in a browser or an older app.
+ *
+ * Today's taken doses and today's milk come from Firestore's live on-device cache (read-your-writes),
+ * so a Taken tapped here, or a change on another phone, re-arms at once — no separate note, no race
+ * with a slow server read (spec 12 "One live source of truth").
  */
 export function ReminderSync() {
   const router = useRouter();
@@ -32,8 +27,8 @@ export function ReminderSync() {
   const [available, setAvailable] = useState(false);
   const [settings, setSettings] = useState<ReminderSettings | null>(null);
   const [area, setArea] = useState(DEFAULT_AREA);
-  const [milkDefault, setMilkDefault] = useState<number | null>(null);
-  const [seen, setSeen] = useState(0); // bumped when the app returns, so taken doses and today's milk are re-read
+  // The day the alarms are built for; follows the clock so the app can sit open overnight.
+  const [today, setToday] = useState(dayKey);
 
   useEffect(() => {
     remindersAvailable()
@@ -41,7 +36,7 @@ export function ReminderSync() {
       .catch((err) => logger.error('Reminders check failed', err));
   }, []);
 
-  // Settings and area live in localStorage; re-read when this page returns or another tab changes them.
+  // Settings and area live in localStorage; re-read on return or when another tab changes them.
   useEffect(() => {
     const read = () => {
       setSettings(loadReminderSettings());
@@ -55,22 +50,19 @@ export function ReminderSync() {
     const onStorage = (e: StorageEvent) => {
       if (!e.key || e.key === REMINDERS_KEY || e.key === AREA_KEY) read();
     };
-    window.addEventListener('storage', onStorage);
-    window.addEventListener('reminders-changed', read);
     const onFocus = () => {
       read();
-      setSeen((n) => n + 1);
+      setToday((d) => (d === dayKey() ? d : dayKey()));
     };
+    window.addEventListener('storage', onStorage);
+    window.addEventListener('reminders-changed', read);
     window.addEventListener('focus', onFocus);
-    // A dose marked Taken, or today's milk saved, anywhere in the app: re-read today and re-arm, so
-    // today's ring is skipped at once (it used to wait until the app came back to the front).
-    const onHousehold = () => setSeen((n) => n + 1);
-    window.addEventListener(HOUSEHOLD_CHANGED, onHousehold);
+    const tick = setInterval(() => setToday((d) => (d === dayKey() ? d : dayKey())), 60_000);
     return () => {
       window.removeEventListener('storage', onStorage);
       window.removeEventListener('reminders-changed', read);
       window.removeEventListener('focus', onFocus);
-      window.removeEventListener(HOUSEHOLD_CHANGED, onHousehold);
+      clearInterval(tick);
     };
   }, []);
 
@@ -83,23 +75,30 @@ export function ReminderSync() {
   }, [available, router]);
 
   const uid = user?.uid;
-  useEffect(() => {
-    if (!available || !uid) return;
-    let live = true;
-    getMilkSettings(uid)
-      .then((m) => live && setMilkDefault(m?.defaultLitres ?? null))
-      .catch((err) => logger.error('Reminders: milk settings failed', err));
-    return () => {
-      live = false;
-    };
-  }, [available, uid, seen]);
-
   const { items } = useInventory();
-  // Only look up TNPDCL when this phone can ring a power reminder.
   const { cuts } = usePowerCuts(available && Boolean(settings?.power.on));
+  // Live household state (reflects this phone's own writes at once).
+  const { doses: doseDocs } = useDosesForDay(available ? uid : undefined, today);
+  const milkDays = useMilkMonth(available ? uid : undefined, monthKey(new Date(`${today}T00:00:00`)));
+  const milkDefault = useMilkSettings(available ? uid : undefined)?.defaultLitres ?? null;
 
   const doses = useMemo(() => items.filter((i) => i.category === 'Medicine').flatMap(slotsFor), [items]);
-  const key = useMemo(() => JSON.stringify({ settings, doses: doses.map((d) => [d.item.id, d.item.name, d.item.dosage, d.item.doseAmount, d.item.withFood, d.item.notes, d.time]), milkDefault, cuts, area, seen }), [settings, doses, milkDefault, cuts, area, seen]);
+  const takenIds = useMemo(() => doseDocs.map((d) => d.id).sort().join(','), [doseDocs]);
+  const milkSavedToday = useMemo(() => milkDays.some((m) => m.id === today), [milkDays, today]);
+  const key = useMemo(
+    () =>
+      JSON.stringify({
+        settings,
+        doses: doses.map((d) => [d.item.id, d.item.name, d.item.dosage, d.item.doseAmount, d.item.withFood, d.item.notes, d.time]),
+        milkDefault,
+        milkSavedToday,
+        cuts,
+        area,
+        today,
+        takenIds,
+      }),
+    [settings, doses, milkDefault, milkSavedToday, cuts, area, today, takenIds],
+  );
 
   useEffect(() => {
     if (!available || loading) return;
@@ -110,51 +109,33 @@ export function ReminderSync() {
     }
     if (!settings) return;
     let live = true;
+    // A short wait so a burst of changes (several taps) re-arms once, not many times.
     const t = setTimeout(async () => {
+      if (!live) return;
       const now = new Date();
-      const today = dayKey(now);
       const late = loadLate();
       const added: Record<string, number> = {};
-      // Today's state decides whether today's ring is skipped (null = use what this phone knows).
-      const make = (doneDoses: string[] | null, milkDays: { id: string }[] | null) =>
-        buildReminders({
-          settings,
-          doses,
-          milkDefault,
-          powerCuts: cuts,
-          area,
-          now,
-          takenDoseIds: takenToday(today, doneDoses),
-          milkSavedToday: milkSavedToday(today, milkDays),
-          late,
-          onLate: (id, at) => {
-            added[id] = at;
-          },
-        });
-      const send = async (list: ReturnType<typeof make>) => {
-        try {
-          await scheduleReminders(list);
-          if (Object.keys(added).length) saveLate({ ...late, ...added });
-        } catch (err) {
-          logger.error('Scheduling reminders failed', err);
-        }
-      };
-      // 1) At once, from what this phone knows: Taken tapped here and the last lists read. A weak
-      //    signal never delays a Taken reaching the phone.
-      if (!live) return;
-      const quick = make(null, null);
-      await send(quick);
-      // 2) Again with today's state from the server (taken on another phone, milk saved
-      //    elsewhere), only if that changes anything.
-      const [doneDoses, milkDays] = await Promise.all([
-        getDosesForDay(uid, today).then((d) => d.map((x) => x.id)).catch(() => null),
-        getMilkMonth(uid, monthKey(now)).catch(() => null),
-      ]);
-      if (!live || (doneDoses === null && milkDays === null)) return;
-      const fresh = make(doneDoses, milkDays);
-      if (JSON.stringify(fresh) !== JSON.stringify(quick)) await send(fresh);
-      // Short, so a Taken tap re-arms before the app can be closed and paused by Android.
-    }, 400);
+      const list = buildReminders({
+        settings,
+        doses,
+        milkDefault,
+        powerCuts: cuts,
+        area,
+        now,
+        takenDoseIds: new Set(takenIds ? takenIds.split(',') : []),
+        milkSavedToday,
+        late,
+        onLate: (id, at) => {
+          added[id] = at;
+        },
+      });
+      try {
+        await scheduleReminders(list);
+        if (Object.keys(added).length) saveLate({ ...late, ...added });
+      } catch (err) {
+        logger.error('Scheduling reminders failed', err);
+      }
+    }, 300);
     return () => {
       live = false;
       clearTimeout(t);

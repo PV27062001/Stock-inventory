@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { buildReminders, DEFAULT_REMINDER_SETTINGS, type ReminderSettings } from '@/lib/reminders';
-import { doseId, keepServerDoses, rememberDose, takenToday } from '@/lib/dose-id';
+import { doseId } from '@/lib/dose-id';
 import type { Slot } from '@/lib/medicine-doses';
 import type { InventoryItem } from '@/types';
 
@@ -115,68 +115,4 @@ test('milk saved today: rings tomorrow and is marked done', () => {
   const saved = byId(build([], { settings: s, milkDefault: 1, milkSavedToday: true }), 'milk');
   expect(saved.at).toBe(at(28, 7, 30));
   expect(saved.doneDate).toBe(TODAY);
-});
-
-test.describe('Taken tapped on this phone (works offline / before the save finishes)', () => {
-  test.beforeEach(() => {
-    const store = new Map<string, string>();
-    (globalThis as { localStorage?: unknown }).localStorage = {
-      getItem: (k: string) => store.get(k) ?? null,
-      setItem: (k: string, v: string) => void store.set(k, v),
-      removeItem: (k: string) => void store.delete(k),
-    };
-  });
-
-  test('a tap counts even when the server has not got it yet', () => {
-    rememberDose(TODAY, doseId(TODAY, 'dolo', '09:00'), true);
-    rememberDose(TODAY, doseId(TODAY, 'eco', '09:00'), true);
-    const nine = byId(build([...takenToday(TODAY, [])]), 'med-m');
-    expect(nine.at).toBe(at(28, 9));
-    expect(nine.doneDate).toBe(TODAY);
-  });
-
-  test('Not taken on this phone overrides an old server copy', () => {
-    rememberDose(TODAY, doseId(TODAY, 'eco', '09:00'), false);
-    const ids = takenToday(TODAY, [doseId(TODAY, 'dolo', '09:00'), doseId(TODAY, 'eco', '09:00')]);
-    expect([...ids]).toEqual([doseId(TODAY, 'dolo', '09:00')]);
-  });
-
-  test("server read too slow: the last list read today is used, plus this phone's taps", () => {
-    keepServerDoses(TODAY, [doseId(TODAY, 'dolo', '09:00')], Date.now() - 1000); // read earlier (Dolo taken before)
-    rememberDose(TODAY, doseId(TODAY, 'eco', '09:00'), true); // tapped now
-    const nine = byId(build([...takenToday(TODAY, null)]), 'med-m');
-    expect(nine.doneDate).toBe(TODAY);
-    expect(nine.at).toBe(at(28, 9));
-  });
-
-  test('a Taken is kept while the server misses it (write in flight), then cleaned up when it agrees', () => {
-    const id = doseId(TODAY, 'eco', '09:00');
-    rememberDose(TODAY, id, true); // tapped here
-    keepServerDoses(TODAY, []); // a re-arm read that finished before the write landed: server missing it
-    expect(takenToday(TODAY, null).has(id)).toBe(true); // kept, not dropped
-    keepServerDoses(TODAY, [id]); // a later read now shows it; the redundant local mark is cleared
-    expect(takenToday(TODAY, null).has(id)).toBe(true); // still taken, now from the server
-  });
-
-  test('THE BUG: take a dose before its time on a slow write -> the reminder does not ring today', () => {
-    rememberDose(TODAY, doseId(TODAY, 'dolo', '09:00'), true);
-    rememberDose(TODAY, doseId(TODAY, 'eco', '09:00'), true);
-    keepServerDoses(TODAY, []); // the re-arm's server read finished before either write reached the server
-    const nine = byId(build([...takenToday(TODAY, null)]), 'med-m');
-    expect(nine.doneDate).toBe(TODAY);
-    expect(nine.at).toBe(at(28, 9)); // tomorrow 9:00, NOT today
-  });
-
-  test('after ~10 minutes a server that still disagrees wins (undo on another phone)', () => {
-    const id = doseId(TODAY, 'eco', '09:00');
-    rememberDose(TODAY, id, true);
-    const later = Date.now() + 11 * 60 * 1000;
-    keepServerDoses(TODAY, [], later); // a much later read still says not taken -> the mark has expired
-    expect(takenToday(TODAY, [], later).has(id)).toBe(false);
-  });
-
-  test("yesterday's taps are forgotten", () => {
-    rememberDose('2026-12-26', doseId('2026-12-26', 'dolo', '09:00'), true);
-    expect([...takenToday(TODAY, [])]).toEqual([]);
-  });
 });

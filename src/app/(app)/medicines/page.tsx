@@ -10,11 +10,11 @@ import { DoneScreen } from '@/components/apps/feedback';
 import { Capsule, RoundCheck, TOD_ICON, TimeSheet, capsuleIndex } from '@/components/medicines/parts';
 import { useAuthUser } from '@/firebase/auth/use-auth-user';
 import { useInventory } from '@/firebase/firestore/use-inventory';
-import { getDosesForDay, markDoseTaken, unmarkDose, doseId } from '@/firebase/apps/household';
-import { hasKeptDoses, keptTaken } from '@/lib/dose-id';
+import { markDoseTaken, unmarkDose, doseId } from '@/firebase/apps/household';
+import { useDosesForDay } from '@/firebase/apps/use-doses';
 import { dayKey } from '@/lib/dates';
 import { perDay, slotsFor, todOf, type Slot } from '@/lib/medicine-doses';
-import { TIMES_OF_DAY, TOD, bucketOf, clockLabel, clocksFrom, doseAmountOf, foodText, tabletWord, timesOfDayOf, type TimeOfDay } from '@/lib/medicine-times';
+import { TIMES_OF_DAY, TOD, clockLabel, clocksFrom, doseAmountOf, foodText, tabletWord, timesOfDayOf, type TimeOfDay } from '@/lib/medicine-times';
 import { loadReminderSettings, saveReminderSettings } from '@/lib/reminders';
 import { logger } from '@/lib/logger';
 import type { InventoryItem } from '@/types';
@@ -49,8 +49,6 @@ function useMuted() {
   return { muted, save };
 }
 
-const LINK_WAIT_MS = 1500;
-
 function MedicinesPage() {
   const { user } = useAuthUser();
   const router = useRouter();
@@ -69,22 +67,19 @@ function MedicinesPage() {
       clearInterval(t);
     };
   }, []);
-  // Dose id → time it was taken ('' when not known).
-  // Today's ticks open at once from the last list kept on the phone, then refresh quietly.
-  const [taken, setTaken] = useState<Map<string, string>>(() => keptTaken(today));
-  const [dosesLoading, setDosesLoading] = useState(() => !hasKeptDoses(today));
-  // The reminder's Taken link waits for the fresh list, so a tablet is never counted off twice.
-  const [dosesFresh, setDosesFresh] = useState(false);
   const [error, setError] = useState('');
-  const [busy, setBusy] = useState(false);
   const [done, setDone] = useState<{ title: string; detail?: string } | null>(null);
   const [sheet, setSheet] = useState<TimeOfDay | null>(null);
   const { show, bar } = useUndo();
   const { muted, save: saveMuted } = useMuted();
   // The Taken link last handled, so each new one (Morning, later Night) is handled once.
   const handledLink = useRef<string | null>(null);
-  const fetchedFor = useRef<string | null>(null);
-  const [linkWaitOver, setLinkWaitOver] = useState(false);
+
+  // Today's doses straight from Firestore's live cache (read-your-writes): a tap shows at once and
+  // offline, and a change on another phone flows in. One subscription, no note kept on the side.
+  const { doses: doseDocs, loading: dosesLoading } = useDosesForDay(user?.uid, today);
+  // Dose id → the time it was taken ('' when unknown).
+  const taken = useMemo(() => new Map(doseDocs.map((d) => [d.id, takenTime(d.takenAt)])), [doseDocs]);
 
   const medicines = useMemo(
     () => items.filter((i) => i.category === 'Medicine').sort((a, b) => a.name.localeCompare(b.name)),
@@ -97,81 +92,32 @@ function MedicinesPage() {
   const medicinesRef = useRef(medicines);
   medicinesRef.current = medicines;
 
-  const loadDoses = useCallback(async () => {
-    if (!user) return;
-    setDosesFresh(false);
-    if (!hasKeptDoses(today)) {
-      setTaken(keptTaken(today));
-      setDosesLoading(true);
-    }
-    setError('');
-    try {
-      const doses = await getDosesForDay(user.uid, today);
-      if (today !== dayKey()) return; // the day changed while reading: the new day's read decides
-      setTaken(new Map(doses.map((d) => [d.id, takenTime((d as { takenAt?: unknown }).takenAt)])));
-      setDosesFresh(true);
-    } catch (e) {
-      logger.error('Loading doses failed', e);
-      setError("Today's doses could not be loaded. Check the internet connection.");
-    } finally {
-      setDosesLoading(false);
-    }
-  }, [user, today]);
-  useEffect(() => {
-    loadDoses();
-  }, [loadDoses]);
-
-  const setLocal = (ids: string[], time: string | null) =>
-    setTaken((prev) => {
-      const next = new Map(prev);
-      for (const id of ids) {
-        if (time === null) next.delete(id);
-        else next.set(id, time);
-      }
-      return next;
-    });
   const isTaken = (s: Slot) => taken.has(doseId(today, s.item.id, s.slot));
 
-  /** Take or undo doses. Taking counts the tablets off the stock (½, 1 or 2); undoing puts them back. */
+  /**
+   * Take or undo doses. The tablet count changes on the server (increment); the tick comes from the
+   * live cache (read-your-writes), so it shows at once and offline. A write that truly fails
+   * (e.g. a permission error) is rolled back automatically by Firestore, which removes the tick, and
+   * we put the tablet count back.
+   */
   const setDoses = async (list: Slot[], take: boolean): Promise<boolean> => {
     if (!user || !list.length) return false;
-    const ids = list.map((s) => doseId(today, s.item.id, s.slot));
-    setBusy(true);
     setError('');
-    setLocal(ids, take ? clock() : null);
-    try {
-      // Every mark first and together: each is remembered on the phone at once, so the alarm sync
-      // hears "all taken" straight away instead of one save after another (spec 12).
-      const results = await Promise.allSettled(list.map((s) => {
-        const dose = { itemId: s.item.id, date: today, slot: s.slot };
-        return take ? markDoseTaken(user.uid, dose) : unmarkDose(user.uid, dose);
-      }));
-      // Stock changes only for marks that were saved, added on the server to its own count (never
-      // overwritten with a count kept on the phone), so Undo puts back exactly what was taken.
-      const failed: string[] = [];
-      for (let i = 0; i < list.length; i++) {
-        if (results[i].status === 'rejected') {
-          failed.push(ids[i]);
-          continue;
-        }
-        const item = medicinesRef.current.find((m) => m.id === list[i].item.id) ?? list[i].item;
-        const n = doseAmountOf(item);
-        adjustQuantity(item.id, take ? -n : n).catch((err) => logger.error('Changing the tablet count failed', err));
-      }
-      if (failed.length) {
-        logger.error('Saving dose failed', results.find((r) => r.status === 'rejected'));
-        setLocal(failed, take ? null : '');
+    for (const s of list) {
+      const dose = { itemId: s.item.id, date: today, slot: s.slot };
+      const item = medicinesRef.current.find((m) => m.id === s.item.id) ?? s.item;
+      const n = doseAmountOf(item);
+      adjustQuantity(item.id, take ? -n : n).catch((err) => logger.error('Changing the tablet count failed', err));
+      (take ? markDoseTaken(user.uid, dose) : unmarkDose(user.uid, dose)).catch((err) => {
+        logger.error('Saving dose failed', err);
         setError('That was not saved. Check the internet connection and tap again.');
-        return false;
-      }
-      return true;
-    } finally {
-      setBusy(false);
+        adjustQuantity(item.id, take ? n : -n).catch(() => {}); // put the count back
+      });
     }
+    return true;
   };
 
   const toggleOne = async (s: Slot) => {
-    if (busy) return;
     const take = !isTaken(s);
     if (await setDoses([s], take)) {
       show(`${s.item.name} ${take ? 'taken' : 'not taken'}`, async () => {
@@ -188,29 +134,24 @@ function MedicinesPage() {
   const linkTod = params?.get('tod');
   useEffect(() => {
     const link = linkId ? `${linkId}|${linkSlot}|${linkTod}` : null;
-    if (!link) handledLink.current = null;
-    if (!link || handledLink.current === link || !user || itemsLoading) return;
-    // A new link always acts on a fresh list of today's doses (never a kept or old one), and on
-    // today's date even if the screen was left open overnight.
+    if (!link) {
+      handledLink.current = null;
+      return;
+    }
+    // Wait for the medicines and today's doses to be loaded, so the live taken set is current before
+    // deciding what is left to take (never counts a tablet off twice).
+    if (handledLink.current === link || !user || itemsLoading || dosesLoading) return;
     if (today !== dayKey()) {
-      setToday(dayKey()); // today's doses are then re-read, and this runs again
+      setToday(dayKey()); // left open overnight; re-run on the new day
       return;
     }
-    if (fetchedFor.current !== link) {
-      fetchedFor.current = link;
-      setLinkWaitOver(false);
-      loadDoses();
-      // A weak signal must not hold up a Taken: after 1.5 s the list kept on the phone is used.
-      setTimeout(() => setLinkWaitOver(true), LINK_WAIT_MS);
-      return;
-    }
-    if (!dosesFresh && !linkWaitOver) return;
     handledLink.current = link;
     const atTime = (x: Slot) => (linkTod ? todOf(x) === linkTod : hhmm(x.time) === linkSlot || x.slot === linkSlot);
     const due = slots.filter((x) => atTime(x) && (linkId === 'all' || x.item.id === linkId));
     (async () => {
-      if (!due.length) setError('That reminder no longer matches a medicine time. Tick the tablets below.');
-      if (due.length) {
+      if (!due.length) {
+        setError('That reminder no longer matches a medicine time. Tick the tablets below.');
+      } else {
         const left = due.filter((x) => !isTaken(x));
         const ok = !left.length || (await setDoses(left, true));
         const title = due.length === 1 ? `${due[0].item.name} taken` : `${due.length} tablets taken`;
@@ -219,7 +160,7 @@ function MedicinesPage() {
       router.replace('/medicines');
     })();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [linkId, linkSlot, linkTod, user, itemsLoading, dosesFresh, linkWaitOver, slots, taken, today]);
+  }, [linkId, linkSlot, linkTod, user, itemsLoading, dosesLoading, slots, taken, today]);
 
   // Today's doses grouped by time of day, in order.
   const groups = useMemo(
@@ -232,7 +173,6 @@ function MedicinesPage() {
   const takenCount = slots.filter(isTaken).length;
 
   const takeAll = async (k: TimeOfDay) => {
-    if (busy) return;
     const list = (groups.find((g) => g.k === k)?.rows ?? []).filter((s) => !isTaken(s));
     if (await setDoses(list, true)) {
       setDone({ title: `${TOD[k].en} tablets taken`, detail: `${TOD[k].ta} · ${clock()}` });
@@ -262,7 +202,6 @@ function MedicinesPage() {
         }
       }
       saveMuted([...muted.filter((t) => t !== old && t !== newClock), ...(ring ? [] : [newClock])]);
-      await loadDoses();
       setSheet(null);
       show(ring ? `${TOD[k].en} reminder at ${clockLabel(newClock)}` : `${TOD[k].en} reminder off`, async () => {
         await saveTime(k, old, !muted.includes(old));
@@ -287,7 +226,7 @@ function MedicinesPage() {
         <LoadingNote label="Loading medicines…" />
       ) : (
         <main className="mx-auto max-w-md space-y-4 px-4 pb-8 pt-2">
-          {error && <ErrorNote message={error} onRetry={loadDoses} />}
+          {error && <ErrorNote message={error} />}
 
           {medicines.length === 0 ? (
             <section className="med-card flex flex-col items-center px-6 py-10 text-center">
@@ -343,7 +282,7 @@ function MedicinesPage() {
                     </div>
                     <button
                       type="button"
-                      disabled={busy}
+                     
                       onClick={() => takeAll(next.k)}
                       className="med-pri mt-5 flex h-16 w-full items-center justify-center gap-2 rounded-[1.25rem] text-lg font-semibold transition-transform active:scale-[0.98] disabled:opacity-60"
                     >
@@ -391,7 +330,7 @@ function MedicinesPage() {
                           <li key={s.item.id + s.slot}>
                             <button
                               type="button"
-                              disabled={busy}
+                             
                               onClick={() => toggleOne(s)}
                               aria-pressed={on}
                               className="flex min-h-[4.5rem] w-full items-center gap-3.5 px-4 py-3 text-left"

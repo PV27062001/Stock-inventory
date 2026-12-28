@@ -130,15 +130,29 @@ screen open both reach the phone. Before fix 1 the same harness showed `Reminder
 - Proof: `npm test` 17 logic tests; harness end-to-end 11 tests (`pw-e2e`), including "an outside link
   never leaves the app" and weak signal (phone told in 2.0 s with 4 s reads).
 
-## Taken sticks even when taken early (bug fix, 28 Dec 2026)
-- Bug (owner, on APK 2.1): a medicine reminder still popped up after Taken — worst when the medicine
-  was taken BEFORE its scheduled time. Cause: `keepServerDoses` dropped a local Taken mark as soon as
-  a *later* server read began, but on a slow connection that read can finish before this phone's own
-  Taken write reaches the server. The mark was thrown away too early, the next re-arm saw the dose as
-  not taken, and `buildReminders` scheduled the ring for today.
-- Fix (`src/lib/dose-id.ts`): a local tap now counts over the server's list until a server read
-  actually AGREES with it (the write landed, so the mark is redundant), or until the mark is older
-  than 10 minutes (by then the write has surely propagated, so a server that still disagrees was
-  changed on another phone, which then wins). Reconcile by agreement, not by "a read started after
-  the tap". New tests lock it, including "take a dose before its time on a slow write → does not ring
-  today" (`tests/reminders.spec.ts`, 18 logic tests pass).
+## One live source of truth (28 Dec 2026)
+Owner's question: "why keep a note and a 10-minute window — just write to the DB." Right. The only
+reason any local step exists is that the alarm is on the phone (Android `AlarmManager`, so it fires
+offline and on time), so after Taken the phone has to rebuild its own alarm list and must know "is it
+taken?". The earlier code answered that by re-reading the server, which raced the write; the note and
+the 10-minute window were patching that race — a second local record of the same fact.
+
+Now there is one: Firestore's own on-device cache. `household.ts` exposes `watchDosesForDay`,
+`watchMilkMonth` and `watchMilkSettings` (`onSnapshot`), and the hooks `useDosesForDay`, `useMilkMonth`,
+`useMilkSettings` (`src/firebase/apps/use-doses.ts`). A tap writes to Firestore; the cache reflects it
+at once (read-your-writes), offline too, so:
+- `ReminderSync` reads today's taken doses and today's milk from the live cache and re-arms (0.3 s
+  debounce). No two-phase read, no `within`/timeout, no `takenToday`.
+- The Medicines screen's ticks come from the same live cache (`taken` derived from `useDosesForDay`),
+  so a tap shows instantly and offline; the write-only `setDoses` just fires the save + adjusts stock,
+  and a truly failed write is rolled back by Firestore (the tick disappears) with the count put back.
+- A change on another phone flows in through the same listener, with no 10-minute guess.
+
+Deleted: the whole note — `rememberDose`/`keepServerDoses`/`takenToday`/`hasKeptDoses`/`keptTaken`
+(`dose-id.ts` is now just `doseId`), the `doses-marked-v1` key, the `household-changed` event, and the
+two-phase re-arm. This supersedes "Taken stops the alarm" item 5, "Review fixes" (the `doses-marked-v1`
+and stock-count paragraphs), and "Taken sticks even when taken early".
+
+Verified: the medicine reminder is cancelled when the dose is taken BEFORE its scheduled time (clock
+7:00, Morning at 8:00 -> doneDate + tomorrow) at the logic level (`tests/reminders.spec.ts`) and end to
+end — the phone is told "done today" ~0.4 s after Taken, including on a weak signal (`pw-e2e/reminders-app.spec.ts`).

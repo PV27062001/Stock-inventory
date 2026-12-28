@@ -4,15 +4,16 @@ import {
   doc,
   getDoc,
   getDocs,
+  onSnapshot,
   query,
   serverTimestamp,
   setDoc,
   updateDoc,
   where,
   type Query,
+  type Unsubscribe,
 } from 'firebase/firestore';
 import { firestore } from '@/firebase/setup';
-import { householdChanged } from '@/lib/data-events';
 
 /**
  * Data for the Medicines, Milk and Money apps. Everything lives under `users/{uid}/…`, which
@@ -25,6 +26,21 @@ const ref = (uid: string, name: string, id: string) => doc(firestore, 'users', u
 const list = async <T>(q: Query) =>
   (await getDocs(q)).docs.map((d) => ({ id: d.id, ...(d.data() as object) }) as T);
 
+/**
+ * Live results of a query, straight from Firestore's own on-device cache: the callback fires at once
+ * with what is cached (including this phone's not-yet-synced writes, and offline), then again on every
+ * change — local or from another device. This read-your-writes behaviour is why the medicine alarm can
+ * trust "taken" the instant it is tapped, with no separate note kept on the side.
+ */
+const watch = <T>(q: Query, cb: (rows: T[]) => void): Unsubscribe =>
+  onSnapshot(
+    q,
+    (snap) => cb(snap.docs.map((d) => ({ id: d.id, ...(d.data() as object) }) as T)),
+    () => {
+      /* permission/connection error: keep the last value rather than wiping the screen */
+    },
+  );
+
 // ── Medicines ────────────────────────────────────────────────────────────────
 // The medicines themselves are the `Medicine` items in Personal stock (`inventory`).
 
@@ -36,40 +52,26 @@ export interface MedicineDose {
 }
 
 export { doseId } from '@/lib/dose-id';
-import { doseId, keepServerDoses, rememberDose } from '@/lib/dose-id';
+import { doseId } from '@/lib/dose-id';
 
-export const getDosesForDay = (uid: string, date: string) => {
-  const readAt = Date.now();
-  return list<MedicineDose>(query(col(uid, 'medicineDoses'), where('date', '==', date))).then((d) => {
-    keepServerDoses(date, d.map((x) => x.id), readAt); // the alarm sync falls back to it on a weak signal
-    return d;
-  });
-};
+/** A dose record with the moment it was taken (for the "Taken 7:00 am" line). */
+export type DoseDoc = MedicineDose & { takenAt?: unknown };
 
-// Each mark is remembered on the phone and told to the app (householdChanged) at the tap, before the
-// save reaches the server, so the alarm sync skips today's ring at once even offline; and again
-// once saved.
-export const markDoseTaken = (uid: string, dose: Omit<MedicineDose, 'id'>) => {
-  const id = doseId(dose.date, dose.itemId, dose.slot);
-  rememberDose(dose.date, id, true);
-  householdChanged();
-  return setDoc(ref(uid, 'medicineDoses', id), { ...dose, takenAt: serverTimestamp() }).then(householdChanged, (err) => {
-    rememberDose(dose.date, id, false); // not saved: the screen shows it not taken, so it rings again
-    householdChanged();
-    throw err;
-  });
-};
+/** One-shot read of today's doses (launcher status; the alarm sync and the Medicines screen use the live watcher). */
+export const getDosesForDay = (uid: string, date: string) =>
+  list<MedicineDose>(query(col(uid, 'medicineDoses'), where('date', '==', date)));
 
-export const unmarkDose = (uid: string, dose: Omit<MedicineDose, 'id'>) => {
-  const id = doseId(dose.date, dose.itemId, dose.slot);
-  rememberDose(dose.date, id, false);
-  householdChanged();
-  return deleteDoc(ref(uid, 'medicineDoses', id)).then(householdChanged, (err) => {
-    rememberDose(dose.date, id, true);
-    householdChanged();
-    throw err;
-  });
-};
+/** Live today's doses (read-your-writes; see `watch`). */
+export const watchDosesForDay = (uid: string, date: string, cb: (doses: DoseDoc[]) => void): Unsubscribe =>
+  watch<DoseDoc>(query(col(uid, 'medicineDoses'), where('date', '==', date)), cb);
+
+// A tap writes to Firestore; its own cache reflects it at once (read-your-writes), so the live watcher
+// above hands the alarm sync and the screen the new state immediately, even offline.
+export const markDoseTaken = (uid: string, dose: Omit<MedicineDose, 'id'>) =>
+  setDoc(ref(uid, 'medicineDoses', doseId(dose.date, dose.itemId, dose.slot)), { ...dose, takenAt: serverTimestamp() });
+
+export const unmarkDose = (uid: string, dose: Omit<MedicineDose, 'id'>) =>
+  deleteDoc(ref(uid, 'medicineDoses', doseId(dose.date, dose.itemId, dose.slot)));
 
 // ── Milk ─────────────────────────────────────────────────────────────────────
 
@@ -98,16 +100,24 @@ export const getMilkSettings = async (uid: string) => {
   return snap.exists() ? (snap.data() as MilkSettings) : null;
 };
 
+/** Live milk settings (read-your-writes), so a changed default litres re-arms the milk reminder at once. */
+export const watchMilkSettings = (uid: string, cb: (settings: MilkSettings | null) => void): Unsubscribe =>
+  onSnapshot(ref(uid, 'milkSettings', 'main'), (snap) => cb(snap.exists() ? (snap.data() as MilkSettings) : null), () => {});
+
 export const saveMilkSettings = (uid: string, settings: MilkSettings) =>
-  setDoc(ref(uid, 'milkSettings', 'main'), { ...settings, updatedAt: serverTimestamp() }).then(householdChanged);
+  setDoc(ref(uid, 'milkSettings', 'main'), { ...settings, updatedAt: serverTimestamp() });
 
 export const getMilkMonth = (uid: string, month: string) =>
   list<MilkEntry>(query(col(uid, 'milkEntries'), where('month', '==', month)));
 
-export const setMilkDay = (uid: string, date: string, litres: number, rate: number) =>
-  setDoc(ref(uid, 'milkEntries', date), { date, month: date.slice(0, 7), litres, rate, updatedAt: serverTimestamp() }).then(householdChanged);
+/** Live milk entries for a month (read-your-writes), so saving today's milk stops its reminder at once. */
+export const watchMilkMonth = (uid: string, month: string, cb: (entries: MilkEntry[]) => void): Unsubscribe =>
+  watch<MilkEntry>(query(col(uid, 'milkEntries'), where('month', '==', month)), cb);
 
-export const clearMilkDay = (uid: string, date: string) => deleteDoc(ref(uid, 'milkEntries', date)).then(householdChanged);
+export const setMilkDay = (uid: string, date: string, litres: number, rate: number) =>
+  setDoc(ref(uid, 'milkEntries', date), { date, month: date.slice(0, 7), litres, rate, updatedAt: serverTimestamp() });
+
+export const clearMilkDay = (uid: string, date: string) => deleteDoc(ref(uid, 'milkEntries', date));
 
 export const getMilkPayment = async (uid: string, month: string) => {
   const snap = await getDoc(ref(uid, 'milkPayments', month));

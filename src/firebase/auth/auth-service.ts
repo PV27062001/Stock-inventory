@@ -68,7 +68,7 @@ const clearKeptHousehold = () => {
   clearMoneyStore();
   clearInventoryKept();
   forgetAccess();
-  for (const k of ['money-cache-v1', 'inventory-cache-v1', 'doses-marked-v1', 'reminders-late-v1']) {
+  for (const k of ['money-cache-v1', 'inventory-cache-v1', 'reminders-late-v1']) {
     try {
       localStorage.removeItem(k);
     } catch {
