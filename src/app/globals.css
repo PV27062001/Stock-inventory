@@ -611,3 +611,7 @@ header.sticky {
   .sk-shimmer::after { animation: none; }
   .pc-glide { transition: none; }
 }
+
+/* ---- Milk bottle fill (src/components/apps/milk-bottle.tsx): the milk pours to the new level ---- */
+.milk-fill { transition: transform 0.65s cubic-bezier(.2, .8, .2, 1); }
+@media (prefers-reduced-motion: reduce) { .milk-fill { transition: none; } }

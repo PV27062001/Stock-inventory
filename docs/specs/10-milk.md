@@ -17,7 +17,16 @@ Record the daily milk with one tap and know the month's bill.
 
 ## Design (v3, Google-app style, 27 Dec 2026)
 - SPEC §5 "App look (v3)": light top, soft grey `rounded-3xl bg-card` cards with no border on a white page, pill buttons (one filled main action in the app colour, tonal = soft tint), 40px round icons, sentence-case titles, status as coloured text. The app icon sits in a tint circle in the header. Target: `claude-workspace/SimpleStock/v3-google-style-prototype.html`.
-- Home: bill card with a "To pay" chip; one big Usual card with a filled Save (turns tint once saved); other amounts as grey tiles (selected = tint); a **7-day week strip** (`MilkWeek` in `milk-calendar.tsx`; tap a day to edit it) with a 48px "Full month" link to `/milk/month`. Bill: round tonal − / + for the price, quick price chips, Share (tonal) and Mark paid (filled).
+- Home: bill card with a "To pay" chip; the **Today card** with a **milk bottle that fills to the day's
+  amount** (`MilkBottle`, `.milk-fill` pours to the new level, no pour under reduced-motion); other
+  amounts as grey tiles (selected = tint); a **7-day week strip** (`MilkWeek` in `milk-calendar.tsx`;
+  tap a day to edit it) with a 48px "Full month" link to `/milk/month`. Bill: round tonal − / + for the
+  price, quick price chips, Share (tonal) and Mark paid (filled).
+- **Today card reflects what is saved, not the usual (bug fix, 28 Dec 2026):** the big number, the
+  bottle and the state show today's own amount. Once anything is saved for today (incl. "No milk") it
+  reads "✓ Saved today" with a Saved tick; only before a save does it show the usual with "Save ¾ L".
+  (It used to always show the usual, so after choosing 1 L the card still said "Save ¾" and tapping it
+  overwrote the 1 L back to ¾.)
 
 ## Rules
 - Each day keeps the price it was first saved with, so changing the price never rewrites old

@@ -9,6 +9,7 @@ import { ModuleHeader } from '@/components/ui/module-header';
 import { EmptyState, ErrorNote, IconBadge, ListGroup, LoadingNote, NumberDialog, cardClass, pill } from '@/components/apps/shared';
 import { DoneScreen, useUndo } from '@/components/apps/feedback';
 import { MilkWeek } from '@/components/apps/milk-calendar';
+import { MilkBottle } from '@/components/apps/milk-bottle';
 import { useAuthUser } from '@/firebase/auth/use-auth-user';
 import {
   clearMilkDay,
@@ -150,7 +151,8 @@ function MilkPage() {
   const monthAmount = round2(monthEntries.reduce((s, e) => s + e.litres * e.rate, 0));
   const entry = entries.get(today);
   const usual = settings?.defaultLitres ?? 0;
-  const savedUsual = !!entry && entry.litres === usual;
+  const savedToday = !!entry; // anything saved for today (incl. "no milk"), not only the usual amount
+  const todayAmount = entry ? entry.litres : usual; // what the bottle + big number show for today
   const busy = saving !== null;
   const chosen = (l: number) => entry?.litres === l;
   const other = !!entry && entry.litres > 0 && !PRESETS.includes(entry.litres);
@@ -207,12 +209,17 @@ function MilkPage() {
             </span>
           </div>
 
-          <section aria-label="Today" className={`flex items-center gap-3 rounded-3xl p-5 ${savedUsual ? 'bg-tint text-tint-foreground' : 'bg-card'}`}>
+          <section aria-label="Today" className={`flex items-center gap-4 rounded-3xl p-5 ${savedToday ? 'bg-tint text-tint-foreground' : 'bg-card'}`}>
+            <MilkBottle litres={todayAmount} />
             <div className="min-w-0 flex-1">
-              <p className="text-[2.5rem] font-semibold leading-tight tracking-tight tabular-nums">{litres(usual)}</p>
-              <p className={`text-sm font-medium ${savedUsual ? '' : 'text-muted-foreground'}`}>★ Usual · வழக்கமான அளவு</p>
+              <p className="text-[2.5rem] font-semibold leading-tight tracking-tight tabular-nums">
+                {todayAmount > 0 ? litres(todayAmount) : 'No milk'}
+              </p>
+              <p className={`text-sm font-medium ${savedToday ? '' : 'text-muted-foreground'}`}>
+                {savedToday ? '✓ Saved today · இன்று சேர்த்தாச்சு' : '★ Usual · வழக்கமான அளவு'}
+              </p>
             </div>
-            {savedUsual ? (
+            {savedToday ? (
               <span className="flex min-h-12 items-center gap-2 px-2 text-base font-semibold">
                 <Check className="h-5 w-5" aria-hidden /> Saved
               </span>
