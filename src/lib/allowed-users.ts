@@ -1,6 +1,7 @@
-// Only these Google accounts may use the app. Set SRIAMMAN_ALLOWED_EMAILS in
-// .env as a comma-separated list, e.g. "amma@gmail.com,appa@gmail.com".
-// This is a UX gate only — Firestore rules must enforce the same list server-side.
+// SERVER ONLY (API routes, src/lib/server-auth.ts). Only these Google accounts may use the app. Set
+// SRIAMMAN_ALLOWED_EMAILS on the server (Vercel, .env) as a comma-separated list. It is NOT given to
+// the browser (not in next.config env), so the emails never appear in the app's code; the app asks
+// /api/access (src/lib/access.ts). The database rules check the same list (Firestore config/access).
 const RAW = process.env.SRIAMMAN_ALLOWED_EMAILS || '';
 
 export const ALLOWED_EMAILS = RAW.split(',')

@@ -1,0 +1,28 @@
+rules_version = '2';
+
+// Versioned in git: no emails here (the list is in Firestore config/access, see firestore.rules).
+// The app uploads only receipt photos, to receipts/{uid}/... (src/app/add-item/page.tsx).
+service firebase.storage {
+  match /b/{bucket}/o {
+
+    function isAllowed() {
+      return request.auth != null
+        && request.auth.token.email_verified == true
+        && request.auth.token.email.lower()
+          in firestore.get(/databases/(default)/documents/config/access).data.emails;
+    }
+
+    match /receipts/{uid}/{file} {
+      allow read: if isAllowed() && request.auth.uid == uid;
+      // Images only, at most 10 MB.
+      allow create, update: if isAllowed() && request.auth.uid == uid
+        && request.resource.size < 10 * 1024 * 1024
+        && request.resource.contentType.matches('image/.*');
+      allow delete: if isAllowed() && request.auth.uid == uid;
+    }
+
+    match /{allPaths=**} {
+      allow read, write: if false;
+    }
+  }
+}

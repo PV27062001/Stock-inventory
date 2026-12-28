@@ -118,8 +118,14 @@ public class ReminderRingService extends Service {
 
     // ---- ringing ------------------------------------------------------------------------------
 
+    /** Starts in the foreground; if Android refuses (background start limits), the notification is still shown. */
     private void startForegroundCompat(int notifId, Notification n) {
-        ServiceCompat.startForeground(this, notifId, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK);
+        try {
+            ServiceCompat.startForeground(this, notifId, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK);
+        } catch (RuntimeException e) {
+            NotificationManager nm = getSystemService(NotificationManager.class);
+            if (nm != null) nm.notify(notifId, n);
+        }
     }
 
     private void ring(ReminderItem item) {

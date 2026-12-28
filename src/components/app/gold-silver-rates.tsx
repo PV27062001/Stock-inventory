@@ -5,6 +5,7 @@ import { Check, RefreshCw } from 'lucide-react';
 import { BiLabel, pill } from '@/components/apps/shared';
 import { DataLoader } from '@/components/app/brand-loader';
 import { PriceChart, type PricePoint } from '@/components/app/price-chart';
+import { apiFetch } from '@/lib/access';
 
 type Rates = {
   currency: string;
@@ -52,7 +53,7 @@ export function GoldSilverRates() {
     setLoading(true);
     setError(false);
     try {
-      const res = await fetch('/api/metal-rates');
+      const res = await apiFetch('/api/metal-rates');
       if (!res.ok) throw new Error();
       const data = await res.json();
       ratesCache = { data, ts: Date.now() };

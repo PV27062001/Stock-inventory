@@ -10,6 +10,7 @@ import {
   where,
   getDocs,
   serverTimestamp,
+  increment,
 } from 'firebase/firestore';
 import { firestore } from '@/firebase/setup';
 import { InventoryItem } from '@/types';
@@ -67,6 +68,13 @@ export const updateInventoryItem = async (itemId: string, updates: Partial<Inven
 /**
  * Deletes an inventory item.
  */
+/**
+ * Adds `delta` (negative to take away) to an item's count on the server itself, so a count kept on
+ * the phone that is out of date never overwrites a newer one (spec 09 "Opens at once").
+ */
+export const adjustInventoryQuantity = (itemId: string, delta: number) =>
+  updateDoc(doc(firestore, 'inventory', itemId), { quantity: increment(delta) });
+
 export const deleteInventoryItem = async (itemId: string) => {
   const itemRef = doc(firestore, 'inventory', itemId);
   try {

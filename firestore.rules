@@ -1,0 +1,65 @@
+rules_version = '2';
+
+// Versioned in git (public repo): no emails here. The family's accounts are listed in the Firestore
+// document config/access { emails: ["...", "..."] }, which no app can read or write (only the Firebase
+// Console). Keep it the same as SRIAMMAN_ALLOWED_EMAILS on the server. See docs/SPEC.md §6.
+// Publishing: create config/access FIRST, then publish these rules, or every account is locked out.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    // Only the family's Google accounts, and only with a verified email (blocks someone registering
+    // an allowed address through another sign-in method).
+    function isAllowed() {
+      return isSignedIn()
+        && request.auth.token.email_verified == true
+        && request.auth.token.email.lower() in get(/databases/$(database)/documents/config/access).data.emails;
+    }
+
+    // Shared shop data.
+    match /kirayabook_customers/{doc} {
+      allow read, write: if isAllowed();
+    }
+    match /kirayabook_rentals/{doc} {
+      allow read, write: if isAllowed();
+    }
+    match /kirayabook_inventory/{doc} {
+      allow read, write: if isAllowed();
+    }
+
+    // Personal stock and medicines belong to one account, and stay with it.
+    match /inventory/{doc} {
+      allow read, delete: if isAllowed() && resource.data.userId == request.auth.uid;
+      allow update: if isAllowed()
+        && resource.data.userId == request.auth.uid
+        && request.resource.data.userId == request.auth.uid;
+      allow create: if isAllowed() && request.resource.data.userId == request.auth.uid;
+    }
+
+    // Barcodes the family has named, shared between the allowed accounts. Only these fields, and
+    // the writer stamps their own account.
+    match /barcodes/{code} {
+      allow read: if isAllowed();
+      allow create, update: if isAllowed()
+        && request.resource.data.keys().hasOnly(['name', 'category', 'updatedBy', 'updatedAt'])
+        && request.resource.data.name is string
+        && request.resource.data.name.size() > 0
+        && request.resource.data.name.size() <= 200
+        && request.resource.data.category in ['Grocery', 'Medicine']
+        && request.resource.data.updatedBy == request.auth.uid;
+    }
+
+    // Each account's household data (medicines taken, milk, money, bills).
+    match /users/{uid}/{document=**} {
+      allow read, write: if isAllowed() && request.auth.uid == uid;
+    }
+
+    // config/access and everything else: no app access.
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

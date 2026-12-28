@@ -82,3 +82,25 @@ banners, and notifications.
 ## Open
 - Dark mode on Ledger screens other than home is not yet measured (SPEC §10).
 - Allowlist empty means everyone gets in on the client (SPEC §4).
+
+## One sign-in guard (Phase 0, 28 Dec 2026)
+- Every signed-in screen lives in the route group `src/app/(app)/` (URLs unchanged: `(app)` is not
+  part of the path). `src/app/(app)/layout.tsx` renders `AuthGate` (`src/components/Auth/with-auth.tsx`):
+  signed out goes to `/login`, an account the server says is not allowed is signed out
+  (`/login?denied=1`), the brand loader shows meanwhile. Pages no longer wrap themselves (`withAuth`
+  is gone). Outside the group: `/login`, `/api/*`, the error and not-found pages.
+- Before this, 18 screens had no guard at all (the whole Ledger, Stock, Add item, Alerts, Gold &
+  Power). Proven on the production build, signed out in a fresh browser: all 32 signed-in URLs end
+  on `/login` (rental screens, switched off, show "Not available"), `/add` is 404
+  (`claude-workspace/SimpleStock/pw-guard`).
+- The old `/add` page was removed: unlinked, it wrote stock to `users/{uid}/inventory` (not where the
+  app reads) and exposed the receipt AI action. Stock is added at `/add-item`.
+- The AI server actions (`processReceipt`, `voiceInventoryAssistant`) take the caller's ID token and
+  check it (`requireFamilyToken`, 10 calls a minute per account); neither is used by a screen now.
+- Sign-out clears the kept household data, then stops Firestore and deletes its copy on the phone
+  (`terminate` + `clearIndexedDbPersistence`) and reloads to `/login` (`signOut(to)`). Not yet run
+  with a real account.
+- ESLint 9 (`eslint.config.mjs`, Next's core-web-vitals + TypeScript rules); `npm run lint` must show
+  0 errors (38 warnings remain: unused variables, `<img>` instead of `next/image`). The production
+  build still skips lint (`eslint.ignoreDuringBuilds`). Lint found a real bug that was fixed: the
+  sign-in screen did not re-check when `/api/access` answered.

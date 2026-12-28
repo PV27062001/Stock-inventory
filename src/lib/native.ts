@@ -107,6 +107,12 @@ export interface NativeReminder {
   url: string;
   /** At most 2 buttons on the notification and on the full-screen alarm. */
   actions: { id: string; label: string; url: string }[];
+  /**
+   * Local date (YYYY-MM-DD) on which this reminder is already done (every tablet at this time taken,
+   * today's milk saved). APK 2.1+ then stops any ringing, clears its notification and drops a snooze
+   * for it; older APKs ignore it (the skipped `at` still stops today's ring).
+   */
+  doneDate?: string;
 }
 
 /** First APK that has the reminder plugin. */
@@ -135,9 +141,16 @@ type ReminderPlugin = {
   ) => Promise<{ remove: () => Promise<void> }>;
 };
 
-const getReminderPlugin = async (): Promise<ReminderPlugin> => {
-  const { registerPlugin } = await import('@capacitor/core');
-  return registerPlugin<ReminderPlugin>('Reminder');
+// A Capacitor plugin object answers every property, `then` included, so it must never be the
+// value of a promise: `await` would treat it as a promise and wait forever, and no reminder
+// update (Taken, a new time, full screen) would ever reach the phone. It is handed out wrapped.
+let reminderPlugin: ReminderPlugin | null = null;
+const getReminderPlugin = async (): Promise<{ Reminder: ReminderPlugin }> => {
+  if (!reminderPlugin) {
+    const { registerPlugin } = await import('@capacitor/core');
+    reminderPlugin = registerPlugin<ReminderPlugin>('Reminder');
+  }
+  return { Reminder: reminderPlugin };
 };
 
 /** True in the app when the installed APK has the reminder plugin. False in a browser. */
@@ -150,35 +163,35 @@ export const remindersAvailable = async (): Promise<boolean> => {
 /** Replaces every reminder on the phone with this list. */
 export const scheduleReminders = async (list: NativeReminder[]): Promise<void> => {
   if (!(await remindersAvailable())) return;
-  const Reminder = await getReminderPlugin();
+  const { Reminder } = await getReminderPlugin();
   await Reminder.schedule({ list });
 };
 
 /** Fires the reminder on the phone in about 5 seconds. */
 export const testReminder = async (r: NativeReminder): Promise<void> => {
   if (!(await remindersAvailable())) return;
-  const Reminder = await getReminderPlugin();
+  const { Reminder } = await getReminderPlugin();
   await Reminder.test({ reminder: r });
 };
 
 export const reminderPermissions = async (): Promise<ReminderPermissions> => {
   const none: ReminderPermissions = { notifications: false, exactAlarm: false, fullScreen: false };
   if (!(await remindersAvailable())) return none;
-  const Reminder = await getReminderPlugin();
+  const { Reminder } = await getReminderPlugin();
   return Reminder.permissions().catch(() => none);
 };
 
 /** Opens the system prompt or settings page for one permission. */
 export const requestReminderPermission = async (which: keyof ReminderPermissions): Promise<void> => {
   if (!(await remindersAvailable())) return;
-  const Reminder = await getReminderPlugin();
+  const { Reminder } = await getReminderPlugin();
   await Reminder.request({ which });
 };
 
 /** Lets the person choose a sound file; null when cancelled or outside the app. */
 export const pickReminderSound = async (): Promise<{ name: string } | null> => {
   if (!(await remindersAvailable())) return null;
-  const Reminder = await getReminderPlugin();
+  const { Reminder } = await getReminderPlugin();
   const r = await Reminder.pickSound().catch(() => null);
   return r && r.picked ? { name: r.name || 'My music' } : null;
 };
@@ -194,7 +207,7 @@ export const onReminderAction = (
   let handle: { remove: () => Promise<void> } | null = null;
   void (async () => {
     if (!(await remindersAvailable())) return;
-    const Reminder = await getReminderPlugin();
+    const { Reminder } = await getReminderPlugin();
     const h = await Reminder.addListener('reminderAction', cb);
     if (removed) void h.remove();
     else handle = h;

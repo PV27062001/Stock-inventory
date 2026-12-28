@@ -8,8 +8,9 @@
     "genkit:watch": "genkit start -- tsx --watch src/ai/dev.ts",
     "build": "cross-env NODE_ENV=production next build",
     "start": "next start",
-    "lint": "next lint",
-    "typecheck": "tsc --noEmit"
+    "lint": "eslint .",
+    "typecheck": "tsc --noEmit",
+    "test": "playwright test"
   },
   "dependencies": {
     "@capacitor-firebase/authentication": "7.5.0",
@@ -60,10 +61,14 @@
   },
   "devDependencies": {
     "@capacitor/cli": "7.6.9",
+    "@eslint/eslintrc": "3.3.7",
+    "@playwright/test": "1.66.0",
     "@types/node": "^20",
     "@types/react": "^19.2.1",
     "@types/react-dom": "^19.2.1",
     "cross-env": "^7.0.3",
+    "eslint": "9.39.5",
+    "eslint-config-next": "15.5.9",
     "genkit-cli": "^1.28.0",
     "postcss": "^8",
     "tailwindcss": "^3.4.1",

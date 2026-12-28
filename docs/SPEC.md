@@ -262,16 +262,46 @@ Android phone ── Capacitor shell (APK) ──loads──▶ live site on Ver
 ## 6. Environment variables (Vercel)
 
 `SRIAMMAN_FIREBASE_API_KEY`, `_AUTH_DOMAIN`, `_PROJECT_ID`, `_STORAGE_BUCKET`,
-`_MESSAGING_SENDER_ID`, `_APP_ID`; `SRIAMMAN_ALLOWED_EMAILS`; `SRIAMMAN_ENABLE_RENTALS`;
+`_MESSAGING_SENDER_ID`, `_APP_ID`; `SRIAMMAN_ENABLE_RENTALS`;
 `SRIAMMAN_SHOP_NAME`, `_NAME_TA`, `_TAGLINE`, `_TAGLINE_TA`, `_PHONE`, `_ADDRESS`.
 
-These are inlined at build time. A missing Firebase key fails the Vercel build with
+These are inlined at build time (listed in `next.config.mjs`, the only Next config).
+
+`SRIAMMAN_ALLOWED_EMAILS` (comma-separated) is **server only** since 27 Dec 2026: it is not in
+`next.config.mjs`, so the family's emails never appear in the app's code. The server reads it at run
+time (`src/lib/allowed-users.ts`), together with `SRIAMMAN_FIREBASE_PROJECT_ID`.
+
+### Who may use the app (27 Dec 2026)
+- The app asks `/api/access` after sign-in (`src/lib/access.ts`, `useAccess` in `with-auth` and the
+  login page); an allowed account is remembered on the phone (`access-v1`), so the app opens at once
+  and offline. If the server can't be reached the app opens: the database rules still protect data.
+- The database rules (`firestore.rules`, `storage.rules`, versioned, published with `firebase.json`
+  or pasted into the Console) read the list from the Firestore document **`config/access`**
+  `{ emails: ["…", "…"] }` (lower case), which no app can read or write. Keep it equal to
+  `SRIAMMAN_ALLOWED_EMAILS`. Create `config/access` BEFORE publishing the rules, or every account is
+  locked out. `inventory` updates must keep `userId`; `barcodes` accept only name, category,
+  updatedBy (the writer), updatedAt. Storage: only `receipts/{uid}/…` images under 10 MB.
+
+### API routes
+- `/api/product-lookup`, `/api/power-cuts`, `/api/metal-rates`, `/api/shutdown-news`, `/api/access`
+  require `Authorization: Bearer <Firebase ID token>` of a family account (`requireFamily` in
+  `src/lib/server-auth.ts`: RS256 signature checked with Node crypto against Google's certificates,
+  project, issuer, expiry, verified email; no package) and are rate-limited per account and route
+  (per server instance). The app calls them with `apiFetch` (`src/lib/access.ts`). 401 no or bad
+  token, 403 not family, 429 too many. Tests: `tests/server-auth.spec.ts`.
+- Security headers (`next.config.mjs`): HSTS, Permissions-Policy (camera only), and a
+  Content-Security-Policy limited to `frame-ancestors`, `base-uri`, `object-src`, `form-action`,
+  `upgrade-insecure-requests` (scripts are not limited: Next's inline scripts would need nonces). A missing Firebase key fails the Vercel build with
 `auth/invalid-api-key` while pre-rendering. The receipt scan (Genkit + Gemini) also needs a Google
 AI key on the server. Whenever code reads a new variable, add it in Vercel too.
 
 ## 7. Build, deploy and release
 
 - `npm run build` must pass after every code change, before the work is called done.
+- `npm run lint` (ESLint 9) must show 0 errors.
+- `npm test` (Playwright test runner, no browser) runs the logic tests in `tests/` (reminder rules,
+  the API sign-in check).
+  Browser tests that need mocked data stay in the harness worktree, never in this repo.
 - Web: commit and push to `feature/mobile-app-change` (Preview fails, as expected), then the owner
   deploys production manually.
 - **Before a manual production deploy**, the folder must be clean: `git status` shows nothing, and
@@ -306,6 +336,12 @@ Follow the `prove-the-fix` skill for any UI, layout or mobile bug.
 6. Report what was proven and what was not. A simulated test is not a real phone.
 
 ## 10. Open items (19 Nov 2026)
+
+- The family's two emails are still in old commits of the public history (commit 39f7ad1, old
+  `firestore.rules`) and in the production app's code until the next deploy. Rewriting the public
+  history needs a force-push and does not remove copies already made, so it was not done.
+- The new rules must be published by the owner (create `config/access` first, §6). Not yet verified
+  with a real signed-in account: `/api/access` and the token check (tested with generated keys).
 
 - **Production currently contains test code** (`zzuser`, `zzmock`: login bypass) from a manual
   deploy made while a test harness was applied. Redeploy production from a clean folder.

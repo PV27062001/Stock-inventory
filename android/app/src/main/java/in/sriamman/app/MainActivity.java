@@ -58,6 +58,14 @@ public class MainActivity extends BridgeActivity {
     }
 
     @Override
+    public void onResume() {
+        super.onResume();
+        // A Taken tapped on the locked alarm screen (unlock cancelled) is handed to the page now.
+        Intent pending = ReminderScheduler.takePendingOpen(this);
+        if (pending != null) forwardReminderIntent(pending);
+    }
+
+    @Override
     protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
         forwardReminderIntent(intent);

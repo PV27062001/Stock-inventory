@@ -15,7 +15,7 @@ expires, and medicine reminders.
 | `/add` | Receipt scan: photo of a bill, read by AI (Genkit + Gemini 2.5 Flash), items added from it. |
 | `/alerts` | Low-stock and today's medicine-reminder alerts. |
 
-## Add / edit item (`src/app/add-item/page.tsx`)
+## Add / edit item (`src/app/(app)/add-item/page.tsx`)
 - Grocery is selected by default; Medicine is one tap. A large Scan button is first (see 03).
 - First view: name and quantity (plus unit for groceries, dosage for medicines). Medicine reminder
   times stay visible.

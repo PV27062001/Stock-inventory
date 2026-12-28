@@ -1,4 +1,6 @@
 'use server';
+
+import { requireFamilyToken } from '@/lib/server-auth';
 import { logger } from '@/lib/logger';
 /**
  * @fileOverview A Genkit flow for a voice-activated inventory assistant.
@@ -104,6 +106,7 @@ const voiceInventoryAssistantFlow = ai.defineFlow(
   }
 );
 
-export async function voiceInventoryAssistant(input: VoiceInventoryAssistantInput): Promise<VoiceInventoryAssistantOutput> {
+export async function voiceInventoryAssistant(input: VoiceInventoryAssistantInput, idToken: string): Promise<VoiceInventoryAssistantOutput> {
+  await requireFamilyToken(idToken, 'voice');
   return voiceInventoryAssistantFlow(input);
 }

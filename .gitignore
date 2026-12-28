@@ -59,9 +59,7 @@ service-account*.json
 credentials.json
 
 # ---------- Firebase ----------
-# Rules are maintained in the Firebase Console (they contain the allowed emails).
-firestore.rules
-storage.rules
+# firestore.rules and storage.rules are versioned (no emails in them: the list is in Firestore config/access).
 database.rules.json
 .firebase/
 .firebaserc.local

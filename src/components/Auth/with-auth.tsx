@@ -5,39 +5,41 @@ import { useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { useAuthUser } from '@/firebase/auth/use-auth-user';
 import { BrandLoader } from '@/components/app/brand-loader';
-import { isEmailAllowed } from '@/lib/allowed-users';
+import { useAccess } from '@/lib/access';
 import { signOut } from '@/firebase/auth/auth-service';
 
 /**
- * A higher-order component that protects a page from unauthenticated access.
+ * The one sign-in guard, used by src/app/(app)/layout.tsx for every signed-in screen: signed out goes
+ * to /login, an account that is not allowed is signed out. Shows the brand loader meanwhile.
  */
-export function withAuth<P extends object>(Component: React.ComponentType<P>) {
-  return function WithAuth(props: P) {
-    const { user, loading } = useAuthUser();
-    const router = useRouter();
-    const allowed = isEmailAllowed(user?.email);
+export function AuthGate({ children }: { children: React.ReactNode }) {
+  const { user, loading } = useAuthUser();
+  const router = useRouter();
+  const access = useAccess(user);
+  const allowed = access === 'allowed';
 
-    useEffect(() => {
-      if (loading) return;
-      if (!user) {
-        router.replace('/login');
-        return;
-      }
-      // Catches the redirect sign-in flow, which can't be checked at call time.
-      if (!allowed) {
-        signOut().finally(() => router.replace('/login?denied=1'));
-      }
-    }, [loading, user, allowed, router]);
-
-    if (loading) {
-      return <BrandLoader />;
+  useEffect(() => {
+    if (loading) return;
+    if (!user) {
+      router.replace('/login');
+      return;
     }
-
-    if (!user || !allowed) {
-      // Redirecting to sign-in: keep the loader up instead of a blank screen.
-      return <BrandLoader />;
+    // Catches the redirect sign-in flow, which can't be checked at call time.
+    if (access === 'denied') {
+      signOut('/login?denied=1')
+        .catch(() => {})
+        .finally(() => router.replace('/login?denied=1'));
     }
+  }, [loading, user, access, router]);
 
-    return <Component {...props} />;
-  };
+  if (loading) {
+    return <BrandLoader />;
+  }
+
+  if (!user || !allowed) {
+    // Redirecting to sign-in: keep the loader up instead of a blank screen.
+    return <BrandLoader />;
+  }
+
+  return <>{children}</>;
 }

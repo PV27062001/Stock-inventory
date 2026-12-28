@@ -16,9 +16,12 @@ public class ReminderReceiver extends BroadcastReceiver {
         String json = intent.getStringExtra(ReminderScheduler.EXTRA_JSON);
         String id = intent.getStringExtra(ReminderScheduler.EXTRA_ID);
         if (json != null) {
-            // Test or snooze: a one-off carried in the intent, not in the stored list.
+            // Test or snooze: a one-off carried in the intent, not in the stored list. A snooze of a
+            // reminder that has been done since (Taken in the app) stays quiet.
             ReminderItem one = ReminderItem.fromJsonString(json);
-            if (one != null) ReminderScheduler.fire(context, one);
+            if (one != null && !ReminderScheduler.doneToday(ReminderScheduler.find(ReminderScheduler.load(context), one.id))) {
+                ReminderScheduler.fire(context, one);
+            }
             return;
         }
         if (id == null) return;
@@ -27,7 +30,8 @@ public class ReminderReceiver extends BroadcastReceiver {
         for (ReminderItem r : list) if (r.id.equals(id)) fired = r;
         if (fired == null) return;
 
-        ReminderScheduler.fire(context, fired.copy());
+        // Already done today (the web marks it doneDate): never ring, just book the next day.
+        if (!ReminderScheduler.doneToday(fired)) ReminderScheduler.fire(context, fired.copy());
 
         if (fired.repeatDaily) {
             // An alarm can land a little early: move past now + 1 min so it does not ring twice.

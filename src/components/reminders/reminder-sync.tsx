@@ -13,6 +13,14 @@ import { dayKey, monthKey } from '@/lib/dates';
 import { buildReminders, loadLate, loadReminderSettings, saveLate, REMINDERS_KEY, type ReminderSettings } from '@/lib/reminders';
 import { logger } from '@/lib/logger';
 import { HOUSEHOLD_CHANGED } from '@/lib/data-events';
+import { takenToday } from '@/lib/dose-id';
+
+// Last answer to "is today's milk saved?", used until the server answers.
+let lastMilk: { date: string; saved: boolean } | null = null;
+const milkSavedToday = (date: string, days: { id: string }[] | null) => {
+  if (days) lastMilk = { date, saved: days.some((m) => m.id === date) };
+  return lastMilk?.date === date && lastMilk.saved;
+};
 
 /**
  * Keeps the phone's alarms in step with the data: medicine times, the milk default and planned power cuts.
@@ -69,7 +77,8 @@ export function ReminderSync() {
   useEffect(() => {
     if (!available) return;
     return onReminderAction((e) => {
-      if (e.url) router.push(e.url);
+      // Only a path inside this app (never another site, a "//host" or a "javascript:" link).
+      if (typeof e.url === 'string' && /^\/(?!\/)[\w\-/?=&%.]*$/.test(e.url)) router.push(e.url);
     });
   }, [available, router]);
 
@@ -103,34 +112,47 @@ export function ReminderSync() {
     let live = true;
     const t = setTimeout(async () => {
       const now = new Date();
-      // Today's state decides whether today's ring is skipped. If a read fails, schedule without it.
-      const [doneDoses, milkDays] = await Promise.all([
-        getDosesForDay(uid, dayKey(now)).catch(() => []),
-        getMilkMonth(uid, monthKey(now)).catch(() => []),
-      ]);
-      if (!live) return;
+      const today = dayKey(now);
       const late = loadLate();
       const added: Record<string, number> = {};
-      const list = buildReminders({
-        settings,
-        doses,
-        milkDefault,
-        powerCuts: cuts,
-        area,
-        now,
-        takenDoseIds: new Set(doneDoses.map((d) => d.id)),
-        milkSavedToday: milkDays.some((m) => m.id === dayKey(now)),
-        late,
-        onLate: (id, at) => {
-          added[id] = at;
-        },
-      });
-      try {
-        await scheduleReminders(list);
-        if (Object.keys(added).length) saveLate({ ...late, ...added });
-      } catch (err) {
-        logger.error('Scheduling reminders failed', err);
-      }
+      // Today's state decides whether today's ring is skipped (null = use what this phone knows).
+      const make = (doneDoses: string[] | null, milkDays: { id: string }[] | null) =>
+        buildReminders({
+          settings,
+          doses,
+          milkDefault,
+          powerCuts: cuts,
+          area,
+          now,
+          takenDoseIds: takenToday(today, doneDoses),
+          milkSavedToday: milkSavedToday(today, milkDays),
+          late,
+          onLate: (id, at) => {
+            added[id] = at;
+          },
+        });
+      const send = async (list: ReturnType<typeof make>) => {
+        try {
+          await scheduleReminders(list);
+          if (Object.keys(added).length) saveLate({ ...late, ...added });
+        } catch (err) {
+          logger.error('Scheduling reminders failed', err);
+        }
+      };
+      // 1) At once, from what this phone knows: Taken tapped here and the last lists read. A weak
+      //    signal never delays a Taken reaching the phone.
+      if (!live) return;
+      const quick = make(null, null);
+      await send(quick);
+      // 2) Again with today's state from the server (taken on another phone, milk saved
+      //    elsewhere), only if that changes anything.
+      const [doneDoses, milkDays] = await Promise.all([
+        getDosesForDay(uid, today).then((d) => d.map((x) => x.id)).catch(() => null),
+        getMilkMonth(uid, monthKey(now)).catch(() => null),
+      ]);
+      if (!live || (doneDoses === null && milkDays === null)) return;
+      const fresh = make(doneDoses, milkDays);
+      if (JSON.stringify(fresh) !== JSON.stringify(quick)) await send(fresh);
       // Short, so a Taken tap re-arms before the app can be closed and paused by Android.
     }, 400);
     return () => {

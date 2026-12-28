@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { useLanguage } from '@/hooks/use-language';
 import { voiceInventoryAssistant } from '@/ai/flows/voice-inventory-assistant';
+import { auth } from '@/firebase/setup';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 
 export function VoiceAssistantUI() {
@@ -21,7 +22,8 @@ export function VoiceAssistantUI() {
     setResponse(null);
     
     try {
-      const result = await voiceInventoryAssistant({ command: cmd });
+      const token = (await auth.currentUser?.getIdToken()) ?? '';
+      const result = await voiceInventoryAssistant({ command: cmd }, token);
       setResponse(result.response);
       setTypedCommand('');
     } catch (error) {
@@ -79,7 +81,7 @@ export function VoiceAssistantUI() {
               <div className="space-y-6">
                 <div className="space-y-1">
                   <p className="text-lg font-bold">{isListening ? 'Listening...' : t('voiceHint')}</p>
-                  <p className="text-muted-foreground text-sm italic">"I bought 2 liters of milk and some eggs"</p>
+                  <p className="text-muted-foreground text-sm italic">&ldquo;I bought 2 liters of milk and some eggs&rdquo;</p>
                 </div>
 
                 {!isListening && (

@@ -7,6 +7,7 @@ import {
   query,
   serverTimestamp,
   setDoc,
+  updateDoc,
   where,
   type Query,
 } from 'firebase/firestore';
@@ -34,17 +35,41 @@ export interface MedicineDose {
   slot: string; // "09:00" or "dose-1"
 }
 
-export const doseId = (date: string, itemId: string, slot: string) => `${date}_${itemId}_${slot.replace(':', '')}`;
+export { doseId } from '@/lib/dose-id';
+import { doseId, keepServerDoses, rememberDose } from '@/lib/dose-id';
 
-export const getDosesForDay = (uid: string, date: string) =>
-  list<MedicineDose>(query(col(uid, 'medicineDoses'), where('date', '==', date)));
+export const getDosesForDay = (uid: string, date: string) => {
+  const readAt = Date.now();
+  return list<MedicineDose>(query(col(uid, 'medicineDoses'), where('date', '==', date))).then((d) => {
+    keepServerDoses(date, d.map((x) => x.id), readAt); // the alarm sync falls back to it on a weak signal
+    return d;
+  });
+};
 
-// Each write tells the app (householdChanged), so the alarm sync skips today's ring at once.
-export const markDoseTaken = (uid: string, dose: Omit<MedicineDose, 'id'>) =>
-  setDoc(ref(uid, 'medicineDoses', doseId(dose.date, dose.itemId, dose.slot)), { ...dose, takenAt: serverTimestamp() }).then(householdChanged);
+// Each mark is remembered on the phone and told to the app (householdChanged) at the tap, before the
+// save reaches the server, so the alarm sync skips today's ring at once even offline; and again
+// once saved.
+export const markDoseTaken = (uid: string, dose: Omit<MedicineDose, 'id'>) => {
+  const id = doseId(dose.date, dose.itemId, dose.slot);
+  rememberDose(dose.date, id, true);
+  householdChanged();
+  return setDoc(ref(uid, 'medicineDoses', id), { ...dose, takenAt: serverTimestamp() }).then(householdChanged, (err) => {
+    rememberDose(dose.date, id, false); // not saved: the screen shows it not taken, so it rings again
+    householdChanged();
+    throw err;
+  });
+};
 
-export const unmarkDose = (uid: string, dose: Omit<MedicineDose, 'id'>) =>
-  deleteDoc(ref(uid, 'medicineDoses', doseId(dose.date, dose.itemId, dose.slot))).then(householdChanged);
+export const unmarkDose = (uid: string, dose: Omit<MedicineDose, 'id'>) => {
+  const id = doseId(dose.date, dose.itemId, dose.slot);
+  rememberDose(dose.date, id, false);
+  householdChanged();
+  return deleteDoc(ref(uid, 'medicineDoses', id)).then(householdChanged, (err) => {
+    rememberDose(dose.date, id, true);
+    householdChanged();
+    throw err;
+  });
+};
 
 // ── Milk ─────────────────────────────────────────────────────────────────────
 
@@ -169,6 +194,6 @@ export const addMoneyEntryNow = (uid: string, entry: Omit<MoneyEntry, 'id' | 'mo
 
 export const deleteMoneyEntry = (uid: string, id: string) => deleteDoc(ref(uid, 'moneyEntries', id));
 
-/** Changes an entry's amount, category or note (not its date or month). */
+/** Changes an entry's amount, category or note (not its date or month). Fails if it was deleted, never recreates it. */
 export const updateMoneyEntry = (uid: string, id: string, changes: Partial<Pick<MoneyEntry, 'amount' | 'category' | 'note'>>) =>
-  setDoc(ref(uid, 'moneyEntries', id), { ...changes, updatedAt: serverTimestamp() }, { merge: true });
+  updateDoc(ref(uid, 'moneyEntries', id), { ...changes, updatedAt: serverTimestamp() });

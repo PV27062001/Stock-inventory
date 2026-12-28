@@ -1,10 +1,13 @@
 import { logger } from '@/lib/logger';
 
 import { GoogleAuthProvider, signInWithPopup, signInWithRedirect, signInWithCredential, signOut as firebaseSignOut, setPersistence, browserLocalPersistence, UserCredential } from 'firebase/auth';
-import { auth } from '@/firebase/setup';
-import { isEmailAllowed } from '@/lib/allowed-users';
+import { auth, firestore } from '@/firebase/setup';
+import { clearIndexedDbPersistence, terminate } from 'firebase/firestore';
+import { checkAccess, forgetAccess } from '@/lib/access';
 import { isNativeApp } from '@/lib/native';
 import { clearKirayabookCaches } from '@/firebase/kirayabook/firestore-service';
+import { clearMoneyStore } from '@/lib/money-store';
+import { clearInventoryKept } from '@/firebase/firestore/use-inventory';
 
 const provider = new GoogleAuthProvider();
 
@@ -18,7 +21,7 @@ export class UnauthorizedEmailError extends Error {
 /** Rejects and signs out any account outside the allowlist. */
 const enforceAllowlist = async (credential: UserCredential) => {
   const email = credential.user.email;
-  if (!isEmailAllowed(email)) {
+  if (!(await checkAccess(credential.user))) {
     await firebaseSignOut(auth);
     throw new UnauthorizedEmailError(email);
   }
@@ -60,10 +63,24 @@ export const signInWithGoogle = async () => {
   await enforceAllowlist(credential);
 };
 
-/**
- * Signs the current user out.
- */
-export const signOut = async () => {
+/** Household data kept on the phone: Money, medicines and stock, today's doses, late power reminders. */
+const clearKeptHousehold = () => {
+  clearMoneyStore();
+  clearInventoryKept();
+  forgetAccess();
+  for (const k of ['money-cache-v1', 'inventory-cache-v1', 'doses-marked-v1', 'reminders-late-v1']) {
+    try {
+      localStorage.removeItem(k);
+    } catch {
+      /* storage unavailable */
+    }
+  }
+};
+
+/** Signs out, clears everything kept on the phone and reloads to `to` (the sign-in screen). */
+export const signOut = async (to = '/login') => {
+  // First, so the next account never sees this one's data even if a step below fails.
+  clearKeptHousehold();
   try {
     await firebaseSignOut(auth);
     if (isNativeApp()) {
@@ -73,6 +90,12 @@ export const signOut = async () => {
     }
     // Drop cached shop data so the next account never sees it.
     clearKirayabookCaches();
+    // The database copy kept on the phone (IndexedDB) goes too. The database can't be used after
+    // this, so the page reloads to the sign-in screen with a fresh one.
+    await terminate(firestore);
+    await clearIndexedDbPersistence(firestore).catch(() => {});
+    if (typeof window !== 'undefined') window.location.replace(to);
+
   } catch (error) {
     logger.error("Error signing out", error);
     throw new Error("Sign-out failed. Please try again.");

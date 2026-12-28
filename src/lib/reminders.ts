@@ -3,11 +3,12 @@
  * planned power cuts into native alarms. See docs/specs/12-reminders.md.
  */
 import type { NativeReminder, ReminderSound, ReminderStyle } from '@/lib/native';
-import type { Slot } from '@/lib/medicine-doses';
+import { todOf, type Slot } from '@/lib/medicine-doses';
 import { areaWords, matchesArea, type PowerCut } from '@/lib/power-cuts';
 import { litreText } from '@/lib/milk';
 import { dayKey, timeLabel } from '@/lib/dates';
-import { doseId } from '@/firebase/apps/household';
+import { doseId } from '@/lib/dose-id';
+import { TIMES_OF_DAY, TOD, clocksFrom } from '@/lib/medicine-times';
 
 export const REMINDERS_KEY = 'reminders-v1';
 
@@ -134,30 +135,41 @@ export function buildReminders({ settings, doses, milkDefault, powerCuts, area, 
   const out: NativeReminder[] = [];
 
   if (settings.medicine.on) {
-    const seen = new Set<string>();
-    for (const s of doses) {
-      const t = s.time ? parseTime(s.time) : null;
-      if (!t) continue; // "dose 1 of 3" slots have no clock time
-      if (settings.medicine.muted?.includes(`${pad(t[0])}:${pad(t[1])}`)) continue; // switched off for this time of day
-      const hhmm = `${pad(t[0])}${pad(t[1])}`;
-      const id = `med-${s.item.id}-${hhmm}`;
-      if (seen.has(id)) continue;
-      seen.add(id);
+    // ONE reminder per time of day (Morning, Afternoon, Evening, Night), at the clock time the
+    // Medicines screen shows for it, listing every tablet then (spec 12 "One reminder per time of
+    // day"). Taken on it covers them all; switching the time off on Medicines silences it.
+    // Per-tablet reminders rang twice at one time, kept ringing after Taken on the other one, and
+    // older medicines saved with their own time (9:00 under an 8:00 Morning) ignored "off".
+    const today = dayKey(now);
+    const clocks = clocksFrom([...new Map(doses.map((s) => [s.item.id, s.item])).values()]);
+    for (const k of TIMES_OF_DAY) {
+      const slots = doses.filter((s, i) => todOf(s) === k && doses.findIndex((x) => x.item.id === s.item.id && todOf(x) === k) === i);
+      const t = slots.length ? parseTime(clocks[k]) : null;
+      if (!t) continue;
+      const clock = `${pad(t[0])}:${pad(t[1])}`;
+      if (settings.medicine.muted?.includes(clock)) continue; // switched off for this time of day
+      const left = slots.filter((s) => !takenDoseIds?.has(doseId(today, s.item.id, s.slot)));
+      const allTaken = left.length === 0;
       const at = nextDaily(now, t[0], t[1]);
-      const amount = s.item.doseAmount && s.item.doseAmount > 0 ? s.item.doseAmount : 1;
-      const food = s.item.withFood === 'before' ? 'before food' : s.item.withFood === 'after' ? 'after food' : '';
-      const body = [`${amount === 0.5 ? '½' : amount} tablet${amount > 1 ? 's' : ''}`, food, s.item.notes].filter(Boolean).join(' · ');
+      const line = (s: Slot) => {
+        const amount = s.item.doseAmount && s.item.doseAmount > 0 ? s.item.doseAmount : 1;
+        const food = s.item.withFood === 'before' ? ', before food' : s.item.withFood === 'after' ? ', after food' : '';
+        return `${s.item.name} · ${amount === 0.5 ? '½' : amount} tablet${amount > 1 ? 's' : ''}${food}`;
+      };
       out.push({
-        id,
+        id: `med-${k}`,
         kind: 'medicine',
-        title: s.item.name,
-        body,
-        at: takenDoseIds?.has(doseId(dayKey(now), s.item.id, s.slot)) ? skipToday(at, now) : at,
+        title: `${TOD[k].en} tablets · ${timeLabel(clock)}`,
+        body: (allTaken ? slots : left).map(line).join('\n'),
+        // Everything at this time of day already taken today: no ring today, and the phone clears
+        // any notification, ringing or snooze still around for it (doneDate).
+        at: allTaken ? skipToday(at, now) : at,
+        ...(allTaken ? { doneDate: today } : {}),
         repeatDaily: true,
         style: settings.medicine.style,
         sound: settings.medicine.sound,
         url: '/medicines',
-        actions: [{ id: 'taken', label: 'Taken', url: `/medicines?taken=${encodeURIComponent(s.item.id)}&slot=${hhmm}` }],
+        actions: [{ id: 'taken', label: 'Taken', url: `/medicines?taken=all&tod=${k}` }],
       });
     }
   }
@@ -173,6 +185,7 @@ export function buildReminders({ settings, doses, milkDefault, powerCuts, area, 
         title: 'Milk',
         body: `Tap to save ${text} L`,
         at: milkSavedToday ? skipToday(at, now) : at,
+        ...(milkSavedToday ? { doneDate: dayKey(now) } : {}),
         repeatDaily: true,
         style: settings.milk.style,
         sound: settings.milk.sound,

@@ -16,8 +16,8 @@ export function useFileUpload() {
       const url = await uploadFile(file, path);
       setDownloadURL(url);
       return url;
-    } catch (err: any) {
-      setError(err.message);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
     } finally {
       setLoading(false);
     }

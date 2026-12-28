@@ -1,7 +1,7 @@
 // App env vars use the SRIAMMAN_ prefix instead of NEXT_PUBLIC_. Next only exposes
 // NEXT_PUBLIC_* to the browser on its own, so each name is listed here to be inlined
 // at build time. Changing a value (locally or on Vercel) needs a restart / redeploy.
-// Keep this list in sync with next.config.ts.
+// SRIAMMAN_ALLOWED_EMAILS is deliberately NOT here: it stays on the server (src/lib/allowed-users.ts).
 const SRIAMMAN_ENV_KEYS = [
   'SRIAMMAN_FIREBASE_API_KEY',
   'SRIAMMAN_FIREBASE_AUTH_DOMAIN',
@@ -9,7 +9,6 @@ const SRIAMMAN_ENV_KEYS = [
   'SRIAMMAN_FIREBASE_STORAGE_BUCKET',
   'SRIAMMAN_FIREBASE_MESSAGING_SENDER_ID',
   'SRIAMMAN_FIREBASE_APP_ID',
-  'SRIAMMAN_ALLOWED_EMAILS',
   'SRIAMMAN_ENABLE_RENTALS',
   'SRIAMMAN_SHOP_NAME_TA',
   'SRIAMMAN_SHOP_NAME',
@@ -74,6 +73,17 @@ const nextConfig = {
           { key: 'X-Content-Type-Options', value: 'nosniff' },
           { key: 'X-Frame-Options', value: 'SAMEORIGIN' },
           { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
+          // HTTPS only, for two years, on every subdomain.
+          { key: 'Strict-Transport-Security', value: 'max-age=63072000; includeSubDomains' },
+          // Only what the app uses: the camera (barcode scanner), nothing else.
+          { key: 'Permissions-Policy', value: 'camera=(self), microphone=(), geolocation=(), payment=(), usb=()' },
+          // The parts of a content policy that can't break Next or Firebase sign-in: no embedding by
+          // other sites, no <base> or plugin tricks, forms post only here, http upgraded to https.
+          // (Limiting scripts needs per-request nonces for Next's inline scripts: not done.)
+          {
+            key: 'Content-Security-Policy',
+            value: "frame-ancestors 'self'; base-uri 'self'; object-src 'none'; form-action 'self'; upgrade-insecure-requests",
+          },
         ],
       },
     ];

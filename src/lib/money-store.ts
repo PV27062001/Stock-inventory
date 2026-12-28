@@ -18,8 +18,12 @@ const KEEP = 8; // months kept on the phone
 const mem = new Map<string, MonthData>();
 const listeners = new Set<() => void>();
 const inflight = new Map<string, Promise<void>>();
-// Changes whose save hasn't finished: re-applied on top of a refresh, so a slow save is never undone on screen.
-const pending = new Map<string, Set<(d: MonthData) => MonthData>>();
+// Changes not yet in every server read: re-applied on top of a refresh, so a slow save is never undone
+// on screen. `settled` is when the save finished; a read that started after that already has it.
+type Change = { fn: (d: MonthData) => MonthData; settled?: number };
+const pending = new Map<string, Set<Change>>();
+// Bumped on sign-out, so a read still on its way for the old account is dropped.
+let generation = 0;
 let diskRead = false;
 const key = (uid: string, month: string) => `${uid}:${month}`;
 
@@ -60,10 +64,16 @@ export function loadMonth(uid: string, month: string): Promise<void> {
   const k = key(uid, month);
   let p = inflight.get(k);
   if (!p) {
+    const started = Date.now();
+    const gen = generation;
     p = Promise.all([getMoneyMonth(uid, month), getBills(uid), getBillPayments(uid, month)])
       .then(([entries, bills, payments]) => {
+        if (gen !== generation) return;
         let data: MonthData = { entries, bills, payments };
-        for (const fn of pending.get(k) ?? []) data = fn(data);
+        for (const c of [...(pending.get(k) ?? [])]) {
+          if (c.settled !== undefined && c.settled < started) pending.get(k)!.delete(c); // this read has it
+          else data = c.fn(data);
+        }
         put(uid, month, data);
       })
       .finally(() => inflight.delete(k));
@@ -78,15 +88,37 @@ export function loadMonth(uid: string, month: string): Promise<void> {
  * apply twice (add only if missing, remove by id, set by id).
  */
 export function changeMonth(uid: string, month: string, fn: (d: MonthData) => MonthData, saving?: Promise<unknown>) {
-  put(uid, month, fn(getMonth(uid, month) ?? { entries: [], bills: [], payments: [] }));
+  // A month never opened is not made up from this one change (it would show no bills and wrong
+  // totals): the change waits and is applied when the month is read.
+  const now = getMonth(uid, month);
+  if (now) put(uid, month, fn(now));
   if (!saving) return;
   const k = key(uid, month);
   if (!pending.has(k)) pending.set(k, new Set());
-  pending.get(k)!.add(fn);
-  const done = () => {
-    pending.get(k)?.delete(fn);
-  };
-  saving.then(done, done);
+  const c: Change = { fn };
+  pending.get(k)!.add(c);
+  saving.then(
+    () => {
+      c.settled = Date.now();
+    },
+    () => {
+      pending.get(k)?.delete(c);
+    },
+  );
+}
+
+/** Re-reads every month kept for this account (after a bill is added, changed or deleted). */
+export function refreshMonths(uid: string) {
+  readDisk();
+  for (const k of mem.keys()) if (k.startsWith(`${uid}:`)) loadMonth(uid, k.slice(uid.length + 1)).catch(() => {});
+}
+
+/** Forgets every kept month (sign-out). */
+export function clearMoneyStore() {
+  generation++;
+  mem.clear();
+  pending.clear();
+  inflight.clear();
 }
 
 /** Changes that are safe to apply twice. */

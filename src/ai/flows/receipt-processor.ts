@@ -1,5 +1,7 @@
 
 'use server';
+
+import { requireFamilyToken } from '@/lib/server-auth';
 /**
  * @fileOverview A Genkit flow for processing grocery receipts using OCR.
  */
@@ -22,7 +24,8 @@ const ReceiptProcessorOutputSchema = z.object({
   })).describe("List of items identified on the receipt.")
 });
 
-export async function processReceipt(input: { photoDataUri: string }) {
+export async function processReceipt(input: { photoDataUri: string }, idToken: string) {
+  await requireFamilyToken(idToken, 'receipt');
   return receiptProcessorFlow(input);
 }
 

@@ -47,3 +47,22 @@ screen, big targets, no technical words, Tamil throughout.
 ## Open
 - Not yet on a real phone. The deep link and the reminders row are untested on a device. Alarms are scheduled by the reminders module (12-reminders.md).
 - `quantity` is assumed to count pills; a medicine entered in strips counts strips.
+
+## Opens at once (27 Dec 2026)
+- Owner: the app felt like "lazy loading". Medicines, My medicines and Stock re-read every item from
+  the server on each open (a loading screen each time), and Medicines re-read today's ticks too.
+- `useInventory` keeps the items in memory and on the phone (`inventory-cache-v1`, one account) and
+  shows them at once, refreshing quietly; changes made on a screen are kept. Medicines shows today's
+  ticks from the list kept on the phone (`keptTaken`, spec 12) and refreshes quietly. The reminder's
+  Taken link waits for the fresh list, so a tablet is never counted off the stock twice.
+- Sign-out removes `money-cache-v1`, `inventory-cache-v1` and `doses-marked-v1`.
+- Taking several tablets ("I took them", or the reminder's Taken) marks them together, then updates
+  the stock.
+- Measured in the harness with reads slowed to 1.5 s: second open of Medicines 30 ms, My medicines
+  25 ms, Stock 30 ms, no loading screen (`pw-e2e/speed.spec.ts`). 320/360/412 layout checks pass.
+
+## Review fixes (27 Dec 2026)
+- Tablet counts change with `adjustQuantity` (server-side `increment`), on Medicines and on My
+  medicines "Bought more" and its Undo; screens show a count below 0 as 0.
+- `useInventory` keeps items only after a real read (or the kept copy), never an empty list from a
+  failed first read. Sign-out clears the kept items in memory (`clearInventoryKept`).

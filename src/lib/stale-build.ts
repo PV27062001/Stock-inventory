@@ -17,7 +17,7 @@ export function reloadForNewBuild(): boolean {
     if (Date.now() - last < 60_000) return false;
     sessionStorage.setItem(KEY, String(Date.now()));
   } catch {
-    /* storage unavailable: still reload once */
+    return false; // storage unavailable: it could not stop a loop, so the error screen stays
   }
   window.location.reload();
   return true;

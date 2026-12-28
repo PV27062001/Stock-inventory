@@ -101,7 +101,8 @@ public class ReminderAlarmActivity extends Activity {
 
                 @Override
                 public void onDismissCancelled() {
-                    // stays locked: nothing opens, the notification is already cleared
+                    // Stays locked: keep the action (e.g. Taken) so it is recorded when the app next opens.
+                    ReminderScheduler.savePendingOpen(ReminderAlarmActivity.this, open);
                     afterHandled();
                 }
             });

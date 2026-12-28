@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { COIMBATORE_CIRCLES, readCode, type PowerCut } from '@/lib/power-cuts';
 import { dayKey } from '@/lib/dates';
 import { logger } from '@/lib/logger';
+import { apiFetch } from '@/lib/access';
 
 const CACHE_KEY = 'power-cuts-v1';
 const CACHE_MS = 6 * 60 * 60 * 1000;
@@ -51,12 +52,12 @@ async function codeFromImage(src: string): Promise<string | null> {
 
 async function lookupCircle(circle: string): Promise<PowerCut[]> {
   for (let attempt = 0; attempt < ATTEMPTS; attempt++) {
-    const start = await fetch('/api/power-cuts', { cache: 'no-store' });
+    const start = await apiFetch('/api/power-cuts', { cache: 'no-store' });
     if (!start.ok) throw new Error('TNPDCL unavailable');
     const { token, image } = await start.json();
     const code = await codeFromImage(image);
     if (!code) continue;
-    const res = await fetch('/api/power-cuts', {
+    const res = await apiFetch('/api/power-cuts', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ token, code, circle }),

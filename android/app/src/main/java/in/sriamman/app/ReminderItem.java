@@ -35,6 +35,8 @@ final class ReminderItem {
     String style = "popup";
     String sound = "notification";
     String url = "/";
+    /** Local date (yyyy-MM-dd) this reminder is already done (all tablets taken, milk saved), or "". */
+    String doneDate = "";
     final List<Action> actions = new ArrayList<>();
 
     boolean isFull() {
@@ -67,6 +69,7 @@ final class ReminderItem {
         r.style = o.optString("style", "popup");
         r.sound = o.optString("sound", "notification");
         r.url = o.optString("url", "/");
+        r.doneDate = o.optString("doneDate", "");
         JSONArray acts = o.optJSONArray("actions");
         if (acts != null) {
             for (int i = 0; i < acts.length() && i < 2; i++) {
@@ -101,6 +104,7 @@ final class ReminderItem {
             o.put("style", style);
             o.put("sound", sound);
             o.put("url", url);
+            if (!doneDate.isEmpty()) o.put("doneDate", doneDate);
             JSONArray acts = new JSONArray();
             for (Action a : actions) {
                 JSONObject ao = new JSONObject();

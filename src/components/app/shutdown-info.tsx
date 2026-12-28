@@ -7,6 +7,7 @@ import { DataLoader } from '@/components/app/brand-loader';
 import { usePowerCuts } from '@/components/app/use-power-cuts';
 import { AREA_KEY, DEFAULT_AREA, areaWords, matchesArea, type PowerCut } from '@/lib/power-cuts';
 import { dayKey, dayLabel, timeLabel } from '@/lib/dates';
+import { apiFetch } from '@/lib/access';
 
 type NewsItem = { title: string; link: string; pubDate: string; source: string };
 
@@ -207,7 +208,7 @@ export function ShutdownInfo() {
     setLoading(true);
     setError(false);
     try {
-      const res = await fetch('/api/shutdown-news');
+      const res = await apiFetch('/api/shutdown-news');
       if (!res.ok) throw new Error();
       const data = await res.json();
       newsCache = { items: data.items || [], ts: Date.now() };

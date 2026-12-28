@@ -58,7 +58,20 @@ public class ReminderPlugin extends Plugin {
             call.reject("A reminder in the list is not valid");
             return;
         }
-        ReminderScheduler.replaceAll(getContext(), next);
+        Context c = getContext();
+        List<ReminderItem> old = ReminderScheduler.load(c);
+        ReminderScheduler.replaceAll(c, next);
+        // Done today (Taken in the app, milk saved): stop it ringing, clear its notification and any
+        // snooze. Reminders that are gone (e.g. the old one-per-tablet ids) are cleared the same way.
+        // On the main thread: the ring service's state belongs to it.
+        final List<ReminderItem> clear = new ArrayList<>();
+        for (ReminderItem r : next) if (ReminderScheduler.doneToday(r)) clear.add(r);
+        for (ReminderItem o : old) if (ReminderScheduler.find(next, o.id) == null) clear.add(o);
+        if (!clear.isEmpty()) {
+            new android.os.Handler(android.os.Looper.getMainLooper()).post(() -> {
+                for (ReminderItem r : clear) ReminderScheduler.clearDone(c, r);
+            });
+        }
         call.resolve();
     }
 
@@ -210,6 +223,11 @@ public class ReminderPlugin extends Plugin {
         if (intent == null) return;
         String id = intent.getStringExtra(ReminderScheduler.EXTRA_ID);
         if (id == null) return;
+        // MainActivity is exported: only taps from this app's own notifications carry the token, and
+        // only paths inside the app are opened.
+        String token = intent.getStringExtra(ReminderScheduler.EXTRA_TOKEN);
+        intent.removeExtra(ReminderScheduler.EXTRA_TOKEN);
+        if (!ReminderScheduler.tapToken(getContext()).equals(token)) return;
         String action = intent.getStringExtra(ReminderScheduler.EXTRA_ACTION);
         String url = intent.getStringExtra(ReminderScheduler.EXTRA_URL);
         int notifId = intent.getIntExtra(ReminderScheduler.EXTRA_NOTIF, 0);
@@ -224,7 +242,7 @@ public class ReminderPlugin extends Plugin {
         JSObject data = new JSObject();
         data.put("reminderId", id);
         data.put("actionId", action == null || action.isEmpty() ? JSONObject.NULL : action);
-        data.put("url", url == null ? "/" : url);
+        data.put("url", ReminderScheduler.isAppPath(url) ? url : "/");
         notifyListeners("reminderAction", data, true);
     }
 }

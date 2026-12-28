@@ -39,6 +39,23 @@ final class ReminderScheduler {
     static final String EXTRA_ACTION = "action_id";
     static final String EXTRA_URL = "url";
     static final String EXTRA_NOTIF = "notif_id";
+    /** Secret made on this phone; only the app's own notification taps carry it (MainActivity is exported). */
+    static final String EXTRA_TOKEN = "token";
+    private static final String KEY_TOKEN = "tapToken";
+
+    static String tapToken(Context context) {
+        String t = prefs(context).getString(KEY_TOKEN, null);
+        if (t == null) {
+            t = java.util.UUID.randomUUID().toString();
+            prefs(context).edit().putString(KEY_TOKEN, t).apply();
+        }
+        return t;
+    }
+
+    /** Only a path inside the web app: "/x", never "//host", "https:" or "javascript:". */
+    static boolean isAppPath(String url) {
+        return url != null && url.startsWith("/") && !url.startsWith("//") && !url.contains("\\");
+    }
     static final String EXTRA_JSON = "json";
 
     static final String CH_FULL = "rem_full_v1";
@@ -161,6 +178,77 @@ final class ReminderScheduler {
         save(context, keep);
     }
 
+    /** Today's local date as the web sends it in doneDate. */
+    static String today() {
+        return new java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US).format(new java.util.Date());
+    }
+
+    /** Done today: every tablet at this time taken, or today's milk saved. */
+    static boolean doneToday(ReminderItem r) {
+        return r != null && today().equals(r.doneDate);
+    }
+
+    static ReminderItem find(List<ReminderItem> list, String id) {
+        for (ReminderItem r : list) if (r.id.equals(id)) return r;
+        return null;
+    }
+
+    /** Drops a pending snooze for this reminder, if any. */
+    static void cancelSnooze(Context context, ReminderItem item) {
+        Intent intent = new Intent(context, ReminderReceiver.class);
+        intent.setData(Uri.parse("reminder://snooze/" + Uri.encode(item.id)));
+        PendingIntent pi = PendingIntent.getBroadcast(context, item.id.hashCode(), intent,
+                PendingIntent.FLAG_NO_CREATE | PendingIntent.FLAG_IMMUTABLE);
+        if (pi == null) return;
+        AlarmManager am = (AlarmManager) context.getSystemService(Context.ALARM_SERVICE);
+        if (am != null) am.cancel(pi);
+        pi.cancel();
+    }
+
+    /**
+     * Clears everything still around for a reminder that is done (or gone): its ringing, its
+     * notification and any snooze. Call only while the app is in front (it may stop the ring service).
+     */
+    static void clearDone(Context context, ReminderItem item) {
+        ReminderRingService.stop(context, item.id);
+        NotificationManager nm = context.getSystemService(NotificationManager.class);
+        if (nm != null) nm.cancel(item.notificationId());
+        cancelSnooze(context, item);
+    }
+
+    private static final String KEY_PENDING_OPEN = "pendingOpen";
+    private static final String KEY_PENDING_DAY = "pendingOpenDay";
+    private static final String KEY_PENDING_AT = "pendingOpenAt";
+    private static final long PENDING_MAX_MS = 6L * 60 * 60 * 1000;
+
+    /** A Taken (or other action) tapped on the locked alarm screen whose unlock was cancelled. */
+    static void savePendingOpen(Context context, Intent open) {
+        prefs(context).edit()
+                .putString(KEY_PENDING_OPEN, open.toUri(Intent.URI_INTENT_SCHEME))
+                .putString(KEY_PENDING_DAY, today())
+                .putLong(KEY_PENDING_AT, System.currentTimeMillis())
+                .apply();
+    }
+
+    /**
+     * Takes the kept action once (MainActivity hands it to the page when the app opens). Only on the
+     * same day and within 6 hours: a Taken must never be recorded for another day.
+     */
+    static Intent takePendingOpen(Context context) {
+        SharedPreferences p = prefs(context);
+        String s = p.getString(KEY_PENDING_OPEN, null);
+        if (s == null) return null;
+        String day = p.getString(KEY_PENDING_DAY, "");
+        long at = p.getLong(KEY_PENDING_AT, 0);
+        p.edit().remove(KEY_PENDING_OPEN).remove(KEY_PENDING_DAY).remove(KEY_PENDING_AT).apply();
+        if (!today().equals(day) || System.currentTimeMillis() - at > PENDING_MAX_MS) return null;
+        try {
+            return Intent.parseUri(s, Intent.URI_INTENT_SCHEME);
+        } catch (java.net.URISyntaxException e) {
+            return null;
+        }
+    }
+
     /** Replaces everything: cancels the old alarms, stores the new list, sets the new alarms. */
     static void replaceAll(Context context, List<ReminderItem> next) {
         for (ReminderItem old : load(context)) cancelAlarm(context, old);
@@ -211,6 +299,7 @@ final class ReminderScheduler {
         i.putExtra(EXTRA_ACTION, action == null ? "" : action.id);
         i.putExtra(EXTRA_URL, action == null ? item.url : action.url);
         i.putExtra(EXTRA_NOTIF, item.notificationId());
+        i.putExtra(EXTRA_TOKEN, tapToken(context));
         return i;
     }
 

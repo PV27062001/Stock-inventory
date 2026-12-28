@@ -91,6 +91,7 @@ export const addCustomer = async (customerData: Omit<Customer, 'id'>): Promise<v
 };
 
 /** Firestore returns Timestamps; callers expect a JS Date. */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any -- raw Firestore data
 const mapCustomer = (id: string, data: any): Customer => ({
   id,
   ...data,
@@ -210,6 +211,7 @@ export const addRental = async (rentalData: Omit<Rental, 'id'>): Promise<void> =
   }
 };
 
+// eslint-disable-next-line @typescript-eslint/no-explicit-any -- raw Firestore data
 const mapRental = (id: string, data: any): Rental => ({
   id,
   ...data,

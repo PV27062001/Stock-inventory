@@ -1,10 +1,12 @@
 import { NextResponse } from 'next/server';
+import { requireFamily } from '@/lib/server-auth';
 
 // 1 troy ounce in grams — used to convert spot (per-ounce) prices to per-gram.
 const OUNCE_TO_GRAM = 31.1034768;
 
 // Cache upstream rate for 5 minutes to stay fast and avoid hammering the source.
-export const revalidate = 300;
+// Signed-in family only; the price sources below are still cached for 5 minutes (next.revalidate).
+export const dynamic = 'force-dynamic';
 
 const UA =
   'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36';
@@ -126,7 +128,9 @@ async function fromSpot(): Promise<Result> {
   };
 }
 
-export async function GET() {
+export async function GET(request: Request) {
+  const who = await requireFamily(request, { route: 'metal-rates', max: 30, windowMs: 60_000 });
+  if (who instanceof NextResponse) return who;
   let r: Result | null = null;
   try {
     r = await fromGoodReturns();

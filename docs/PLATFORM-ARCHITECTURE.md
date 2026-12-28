@@ -295,7 +295,9 @@ flowchart LR
   setting instead of a build-time env var.
 
 ## 5. Roadmap (each phase is shippable)
-0. **Hardening now, no data-model change**:
+0. **Hardening now, no data-model change** (DONE 28 Dec 2026, see SPEC §6 and spec 01 "One sign-in
+   guard"; the AI actions take an ID token argument instead of a server `verifyUser(req)`, and the
+   token check uses Node crypto, not `firebase-admin`):
    - the `(app)` auth layout
    - an ID-token check on the AI actions and `product-lookup`
    - stop inlining the allowlist

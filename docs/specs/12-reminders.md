@@ -6,7 +6,7 @@ Phone alarms for three things: medicine doses, the daily milk entry, and a plann
 ## Files
 - `src/lib/reminders.ts`: settings (load/save) and the pure `buildReminders`.
 - `src/components/reminders/reminder-sync.tsx`: `ReminderSync`, renders nothing. Mounted once in the root layout.
-- `src/app/settings/reminders/page.tsx`: the `/settings/reminders` screen. `/settings` links to it with a "Reminders" row.
+- `src/app/(app)/settings/reminders/page.tsx`: the `/settings/reminders` screen. `/settings` links to it with a "Reminders" row.
 - Native side: `src/lib/native.ts` (see 08-android-app).
 
 ## Data
@@ -18,17 +18,18 @@ Invalid stored values fall back to defaults field by field.
 
 ## Flow
 1. `ReminderSync` reads settings, the power area (`power-area`), the medicine items, the default milk litres and the power cuts.
-2. After 1.5 s of no change it calls `buildReminders` and `scheduleReminders` (which REPLACES everything scheduled on the phone). Before building it reads today's taken doses (`medicineDoses`) and this month's milk entries. It does nothing when `remindersAvailable()` is false. Once signed out (auth finished loading, no user) it calls `scheduleReminders([])` so the previous account's medicine names stop ringing. It also reschedules when the app regains focus, so taken doses and a saved milk entry are re-read.
+2. 0.4 s after a change it calls `buildReminders` and `scheduleReminders` (which REPLACES everything scheduled on the phone), twice: first at once from what the phone knows (taps kept in `doses-marked-v1`, the last dose list read, the last milk answer), then again with today's taken doses (`medicineDoses`) and this month's milk entries read from the server, only if that changes the list. See "Taken stops the alarm" below. It does nothing when `remindersAvailable()` is false. Once signed out (auth finished loading, no user) it calls `scheduleReminders([])` so the previous account's medicine names stop ringing. It also reschedules when the app regains focus, so taken doses and a saved milk entry are re-read.
 3. It re-reads settings on mount, on window focus, on `storage` events and on the `reminders-changed` window event, which the settings page fires after each change.
 4. When a reminder or one of its buttons is tapped, `onReminderAction` gives a url and the sync component does `router.push(url)`.
 
 `buildReminders`:
-- Medicine: one daily reminder per dose slot that has a clock time (slots like "dose 2" with no time are skipped). Id `med-<itemId>-<HHMM>`. Title is the medicine name, body is dosage and notes. Button "Taken". If today's dose is already taken, the first ring moves to tomorrow.
+- Medicine: ONE daily reminder per time of day (Morning, Afternoon, Evening, Night), at the clock time the Medicines home shows for it (`clocksFrom`, spec 09), for every tablet of that time of day (`todOf`; doses with no clock time are skipped). Id `med-<m|a|e|n>`. Title "Morning tablets · 8:00 am", body one line per tablet still to take ("Dolo 650 · 1 tablet, after food"). Button "Taken" → `/medicines?taken=all&tod=<m|a|e|n>`. When every tablet of that time is taken today, the first ring moves to tomorrow and the reminder carries `doneDate` = today (see below). A time switched off in `medicine.muted` (the screen's clock time) makes no reminder.
 - Milk: id `milk`, daily at the chosen time, only when a default litres amount (> 0) is set. Buttons "Save <n> L" and "Open milk". If today's milk entry already exists, the first ring moves to tomorrow.
 - Power: for each planned cut matching the area, one reminder at the chosen time on the day before the cut; if that time has passed but the cut has not started, it rings once at now + 1 minute (title "Power cut today" for a cut today); the id is remembered in `reminders-late-v1` so resyncs neither repeat it nor drop it while it is pending. Cuts already started get nothing. Id `power-<date>` (suffix `-2`, `-3` for more cuts that day). Title "Power cut tomorrow", body is the time range and the substation. No buttons.
 
 ## Deep links the apps must handle
-- `/medicines?taken=<id>&slot=<HHMM>`: mark that dose taken and show the done tick.
+- `/medicines?taken=all&tod=<m|a|e|n>`: mark every tablet of that time of day taken and show the done tick ("4 tablets taken"). Each new link is handled once, also while Medicines is already open (Morning, later Night).
+- `/medicines?taken=<id>&slot=<HHMM>`: (reminders made before 27 Dec) mark that one dose taken.
 - `/milk?add=default`: save today's default amount and show the done tick.
 - `/gold-power`: the power panel.
 
@@ -43,7 +44,7 @@ One card per kind: on/off, time (milk, power), Full screen with sound or Pop-up,
 ## Open items
 - Not tested on a phone yet (alarms, full screen, permissions, custom sound, action buttons).
 - The late power reminder can ring at night if a cut is published then.
-- If the dose or milk reads fail (offline), the sync schedules without the skip-today rule.
+- Offline with nothing kept on the phone yet (first start), the sync schedules without the skip-today rule until a read succeeds. Milk saved while the server read is slow can ring once (milk has no on-phone mark yet).
 - Medicine slots without a clock time get no reminder.
 - Depends on the native builder exporting the reminder API in `native.ts`; the medicines and milk apps must handle the deep links above.
 
@@ -74,3 +75,57 @@ One card per kind: on/off, time (milk, power), Full screen with sound or Pop-up,
 - Proven in the harness with a stand-in for the phone's alarms (`build-v3/alarm-probe.py`,
   `alarm-test.mjs`): Taken on a dose due tonight moved its alarm to tomorrow at once; undo put it back.
 
+## Taken stops the alarm (root-cause fix, 27 Dec 2026)
+Owner: "even if I give Taken the pop-up is still coming", after two earlier fixes. Causes found and
+fixed, each with a test (`tests/reminders.spec.ts`, and the harness end-to-end run below):
+1. **No update ever reached the phone.** `getReminderPlugin()` was `async` and returned the Capacitor
+   plugin object. That object answers every property, `then` too, so `await` treated it as a promise
+   and waited forever: `Reminder.schedule` was never called after Taken, a new time or a style change,
+   and the phone kept ringing the last list it had stored; the notification's Taken listener was never
+   added either. Fixed in `src/lib/native.ts`: the plugin is handed out wrapped (`{ Reminder }`) and
+   cached. Rule: never return a Capacitor plugin object from an async function.
+2. **One reminder per tablet.** Two tablets at one time made two pop-ups, and Taken on one left the
+   other ringing. Now one per time of day with one Taken for all (see buildReminders above).
+3. **Older medicines ignored "Ring the phone: off"** when saved with their own time (9:00 under an
+   8:00 Morning). The reminder now uses the screen's clock time.
+4. **A second Taken link was ignored** while Medicines stayed open (`handledLink` was set once).
+5. **Taken waited for the internet.** Marks are kept on the phone at the tap (`rememberDose` in
+   `src/lib/dose-id.ts`, localStorage `doses-marked-v1`: today's taps plus the last server list) and
+   announced at once; `ReminderSync` re-arms from them first (`takenToday`), so a weak signal or a
+   failed read never keeps today's ring. A failed save undoes the mark. Several tablets are marked
+   together, not one save after another.
+6. **Already ringing / snoozed (APK 2.1).** A reminder with `doneDate` = today: `Reminder.schedule`
+   stops its ringing, clears its notification and drops its snooze (`clearDone`); the alarm receiver
+   and a snooze never ring a reminder done today; reminders that disappear from the list (the old
+   `med-<item>-<HHMM>` ids) are cleared the same way. Taken tapped on the locked alarm screen whose
+   unlock is cancelled is kept (`pendingOpen`) and handed to the page when the app next opens.
+   Older APKs ignore `doneDate`; the moved first ring still stops today's alarm.
+
+Proof (harness build, fake Android plugin recording every list sent to the phone, Playwright,
+`claude-workspace/SimpleStock/pw-e2e`): one Morning reminder at the 8:00 the screen shows; Taken on
+the notification marks all Morning tablets and the phone gets `doneDate` and tomorrow 8:00 (also after
+a reload); slow saves (0.8 s): phone told in 0.45 s; weak signal (reads 4 s): 0.45 s; one-tablet old
+link leaves Morning ringing for the rest; Morning off silences it; Morning then Night Taken with the
+screen open both reach the phone. Before fix 1 the same harness showed `Reminder.schedule` never called.
+`npm test` runs the 15 logic tests. Not yet run on a real phone (APK 2.1 native parts untested).
+
+## Review fixes (27 Dec 2026)
+- Taps kept on the phone (`doses-marked-v1`) now carry the time of the tap and count over the server
+  only until a server read that started after them comes back (`keepServerDoses(date, ids, readAt)`).
+  An Undo on another phone is no longer overruled for the rest of the day.
+- Medicines `today` follows the clock (focus, visibility, every minute); a read for a day that has
+  ended is dropped. A Taken link waits up to 1.5 s for a fresh dose list, then uses the kept one; it
+  says so when it no longer matches a medicine time instead of doing nothing.
+- Several tablets: each mark is saved on its own (`allSettled`); stock changes only for marks that
+  were saved, with `adjustQuantity` (server-side increment), so Undo puts back exactly what was taken
+  and a stale count kept on the phone never overwrites a newer one.
+- Security: `MainActivity` is exported, so a reminder tap is accepted only with this phone's secret
+  `token` (made once, `tapToken`), and only in-app paths are opened (`isAppPath` in Java, the same
+  check in `ReminderSync` before `router.push`). Another app can no longer mark doses taken, add milk
+  or open an outside page through the app.
+- APK 2.1: a kept lock-screen Taken (`pendingOpen`) is used only on the same day and within 6 hours;
+  `Reminder.schedule` clears done reminders on the main thread; a refused foreground start still
+  shows the notification.
+- Sign-out also clears `reminders-late-v1`, and clears everything kept before signing out.
+- Proof: `npm test` 17 logic tests; harness end-to-end 11 tests (`pw-e2e`), including "an outside link
+  never leaves the app" and weak signal (phone told in 2.0 s with 4 s reads).

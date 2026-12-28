@@ -10,10 +10,11 @@ import { VeeduMark } from '@/components/app/veedu-mark';
 import { signInWithGoogle, signOut, UnauthorizedEmailError } from '@/firebase/auth/auth-service';
 import { useAuthUser } from '@/firebase/auth/use-auth-user';
 import { BrandLoader } from '@/components/app/brand-loader';
-import { isEmailAllowed } from '@/lib/allowed-users';
+import { useAccess } from '@/lib/access';
 
 function LoginContent() {
   const { user, loading } = useAuthUser();
+  const access = useAccess(user);
   const router = useRouter();
   const searchParams = useSearchParams();
   const [error, setError] = useState(
@@ -24,18 +25,19 @@ function LoginContent() {
     if (loading) return;
 
     if (user) {
-      if (isEmailAllowed(user.email)) {
+      if (access === 'checking') return;
+      if (access === 'allowed') {
         router.replace('/');
       } else {
         // Handle the case where they logged in via mobile redirect (signInWithRedirect).
         // They arrive authenticated in Firebase, but aren't allowed. We must sign them out.
-        signOut().finally(() => {
+        signOut('/login?denied=1').finally(() => {
           setError('This Google account is not allowed to use this app.');
           router.replace('/login?denied=1');
         });
       }
     }
-  }, [user, loading, router]);
+  }, [user, loading, access, router]);
 
   const handleGoogleSignIn = async () => {
     setError('');

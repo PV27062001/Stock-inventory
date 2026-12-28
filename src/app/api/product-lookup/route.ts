@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { requireFamily } from '@/lib/server-auth';
 
 // "Not found" is a normal answer here, not an error: the app then asks for the name once and
 // remembers the barcode. Sources are tried in order and only the barcode number is sent to them.
@@ -74,11 +75,9 @@ async function fromUpcItemDb(code: string): Promise<string> {
 }
 
 export async function GET(request: Request) {
-  // Other websites must not be able to run lookups through this app.
-  const site = request.headers.get('sec-fetch-site');
-  if (site && site !== 'same-origin') {
-    return NextResponse.json({ error: 'Not allowed' }, { status: 403 });
-  }
+  // Only the family's signed-in accounts, a few lookups a minute (the free lookup quotas are small).
+  const who = await requireFamily(request, { route: 'product-lookup', max: 20, windowMs: 60_000 });
+  if (who instanceof NextResponse) return who;
 
   const code = new URL(request.url).searchParams.get('code') ?? '';
   if (!/^\d{8,14}$/.test(code)) {

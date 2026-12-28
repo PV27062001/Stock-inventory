@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { requireFamily } from '@/lib/server-auth';
 
 // Refresh shutdown news every 30 minutes.
 export const revalidate = 1800;
@@ -15,7 +16,9 @@ const strip = (s: string) =>
     .replace(/&quot;/g, '"')
     .trim();
 
-export async function GET() {
+export async function GET(request: Request) {
+  const who = await requireFamily(request, { route: 'shutdown-news', max: 20, windowMs: 60_000 });
+  if (who instanceof NextResponse) return who;
   try {
     const query = 'Coimbatore power shutdown OR Thondamuthur power cut';
     const url = `https://news.google.com/rss/search?q=${encodeURIComponent(

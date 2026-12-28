@@ -55,3 +55,12 @@ Know what came in, what went out and which bills are still to pay this month.
 - Measured in the harness with every save slowed to 0.8 s: Money → Bills 28 ms and back 50 ms with no
   loading screen; delete 8 ms; add and return 24 ms; pay tick 1 ms (first open with nothing kept ~0.5 s).
 
+## Review fixes (27 Dec 2026)
+- A change to a month never opened (an entry added with another month's date) is not stored as a
+  made-up month with no bills; it waits and is applied when that month is read.
+- A change stays on top of reads until a read that started after its save finished
+  (`Change.settled`), so a read already on its way can't undo it.
+- Adding, changing or deleting a bill re-reads every kept month (`refreshMonths`).
+- `updateMoneyEntry` uses `updateDoc`: changing a deleted entry fails instead of recreating it.
+- Sign-out clears the months in memory too (`clearMoneyStore`); a read still on its way for the old
+  account is dropped (`generation`).
