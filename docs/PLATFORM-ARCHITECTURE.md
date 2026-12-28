@@ -25,6 +25,7 @@
   turns them on for the household and for each person.
 - **Stack stays the same:** Next.js on Vercel, Firebase (Auth, Firestore, Storage) and the Android
   APK. A server layer is added for invites and checks.
+- **Backend decision (28 Dec 2026): stay on Firebase for multi-family.** Firestore security rules give each household hard isolation (`households/{hid}/…` + membership), the same guarantee a hand-built Postgres+API would, without servers to run, for a solo developer. Revisit only if real cost or query limits force it; App Check + per-household quotas (Phase 5) come first. Self-hosted is explicitly NOT chosen.
 
 ## 1. The family plan (how accounts work)
 One person, the **family manager**, creates the account and adds the others. For each person they
@@ -327,8 +328,10 @@ note: a Terms & Conditions page does not by itself make this lawful - see "Legal
   nowhere else. (Security-scan MobSF before running it, per CLAUDE.md.)
 
 ### Legal (before any real use, and mandatory before public release)
-- A T&C/EULA page and a **privacy policy** page in the app (static routes, linked from Settings and
-  shown on first sign-in). These inform; they do not authorise.
+- A T&C/EULA page and a **privacy policy** page in the app. **Built 28 Dec 2026**: public routes
+  `/terms` and `/privacy` (spec 01), linked from the sign-in screen and Settings, with a draft
+  banner until a lawyer finishes them. These inform; they do not authorise. The file-sharing
+  feature itself still waits for the Phase 1 member model.
 - India **DPDP Act 2023**: a child is under 18. Processing a child's personal data needs
   **verifiable consent of a parent/guardian**, and no tracking or behavioural monitoring of children.
   The transparent, parent-as-manager, child-sees-everything model fits "parental controls", but a

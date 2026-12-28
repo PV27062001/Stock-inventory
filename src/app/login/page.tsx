@@ -94,6 +94,12 @@ function LoginContent() {
           Sign in with Google
         </Button>
       </Card>
+
+      <p className="mt-8 text-center text-xs text-muted-foreground">
+        By signing in you agree to our{' '}
+        <a href="/terms" className="font-medium underline">Terms of Use</a>{' '}and{' '}
+        <a href="/privacy" className="font-medium underline">Privacy Policy</a>.
+      </p>
     </main>
   );
 }
