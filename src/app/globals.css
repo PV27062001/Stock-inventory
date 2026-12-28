@@ -592,3 +592,20 @@ header.sticky {
     display: none !important;
   }
 }
+
+/* ---- Shimmer skeletons (src/components/ui/skeleton.tsx) ------------------------------------ */
+.sk-shimmer { position: relative; overflow: hidden; background: hsl(var(--muted)); }
+.sk-shimmer::after {
+  content: ''; position: absolute; inset: 0; transform: translateX(-100%);
+  background: linear-gradient(90deg, transparent, hsl(var(--card) / 0.65), transparent);
+  animation: sk-shine 1.4s ease-in-out infinite;
+}
+@keyframes sk-shine { 100% { transform: translateX(100%); } }
+
+/* ---- Price chart crosshair glide (src/components/app/price-chart.tsx) ---------------------- */
+.pc-glide { transition: left 0.11s ease-out, top 0.11s ease-out; }
+
+@media (prefers-reduced-motion: reduce) {
+  .sk-shimmer::after { animation: none; }
+  .pc-glide { transition: none; }
+}

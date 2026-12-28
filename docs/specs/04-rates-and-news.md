@@ -21,10 +21,12 @@ they used to sit on the Personal home): today's gold and silver rates, and plann
   the per-gram rate, then the **price chart**, then a "By weight" grey list card (1, 8, 10, 50, 100 g).
 - **Price chart** (`src/components/app/price-chart.tsx`, no chart package): one series for the
   chosen metal and purity (18K = 24K × 18/24). A 2px line in the app colour with a faint fill, a dot
-  per day, a dashed guide on the selected day, the high and low as text on the right, and the first
-  and last dates. Each day's whole column is a tap target; tapping shows that day's date, price and
-  change from the day before (▲/▼ in plain text, not good/bad colours) above the chart. It starts on
-  the latest day. "Show as a list" opens the same numbers as a table. Hidden with fewer than 2 days.
+  per day, the high and low as text on the right, and the first and last dates. **Drag a finger
+  across the chart (or arrow keys) and a crosshair + dot glide along the line** (`.pc-glide`, smooth
+  like a trading chart), reading that day's date, price and change from the day before (▲/▼ in plain
+  text, not good/bad colours) above the chart (28 Dec 2026: was tap-per-column, now a continuous
+  pointer scrub — `role="slider"`, pointer capture, `touch-none`). It starts on the latest day.
+  "Show as a list" opens the same numbers as a table. Hidden with fewer than 2 days.
 - `/api/gold-debug` is disabled and returns nothing useful.
 
 ## Power shutdowns (`src/components/app/shutdown-info.tsx`)

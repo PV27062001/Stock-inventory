@@ -1,6 +1,7 @@
 'use client';
 
 import { VeeduMark } from '@/components/app/veedu-mark';
+import { Skeleton } from '@/components/ui/skeleton';
 
 /** Full-screen loader: the Veedu logo with the light hopping window to window, and the name. */
 export function BrandLoader({ label }: { label?: string }) {
@@ -16,12 +17,14 @@ export function BrandLoader({ label }: { label?: string }) {
   );
 }
 
-/** Compact loader inside a page section: the small logo with the hopping light, and a label. */
+/** Compact loader inside a page section: a shimmer skeleton of the content, not a spinning icon. */
 export function DataLoader({ label }: { label?: string }) {
   return (
-    <div className="flex flex-col items-center justify-center gap-3 py-12" role="status">
-      <VeeduMark mode="loop" size={56} />
-      {label && <p className="text-sm text-muted-foreground">{label}</p>}
+    <div className="space-y-3 py-2" role="status" aria-label={label ?? 'Loading'}>
+      <Skeleton className="h-24 rounded-2xl" />
+      <Skeleton className="h-14 rounded-2xl" />
+      <Skeleton className="h-14 rounded-2xl" />
+      {label && <span className="sr-only">{label}</span>}
     </div>
   );
 }

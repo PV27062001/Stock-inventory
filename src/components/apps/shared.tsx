@@ -5,6 +5,7 @@ import Link from 'next/link';
 import * as DialogPrimitive from '@radix-ui/react-dialog';
 import { AlertTriangle, Check, ChevronLeft, ChevronRight, Clock, Delete, Loader2, Undo2, X, type LucideIcon } from 'lucide-react';
 import { monthKey, monthLabel, shiftMonth } from '@/lib/dates';
+import { ContentSkeleton } from '@/components/ui/skeleton';
 
 /**
  * Shared pieces for the Stock, Medicines, Milk, Money and Gold & Power apps, in the v3 Google-app
@@ -40,12 +41,9 @@ export const chip = (active: boolean) =>
 /** A soft grey card (v3): no border, large rounded corners. */
 export const cardClass = 'rounded-3xl bg-card';
 
-export function LoadingNote({ label = 'Loading…' }: { label?: string }) {
-  return (
-    <div className="flex items-center justify-center gap-2 p-10 text-base text-muted-foreground">
-      <Loader2 className="h-5 w-5 animate-spin text-primary" aria-hidden /> {label}
-    </div>
-  );
+/** A screen's content while it loads: a shimmer skeleton of the shape, not a spinner (spec 01 "Loading"). */
+export function LoadingNote({ rows }: { label?: string; rows?: number }) {
+  return <ContentSkeleton rows={rows} />;
 }
 
 /** A failure the person can act on: what happened, and a retry. */

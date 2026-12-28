@@ -104,3 +104,14 @@ banners, and notifications.
   0 errors (38 warnings remain: unused variables, `<img>` instead of `next/image`). The production
   build still skips lint (`eslint.ignoreDuringBuilds`). Lint found a real bug that was fixed: the
   sign-in screen did not re-check when `/api/access` answered.
+
+## Loading shows skeletons, not the logo (28 Dec 2026)
+- Owner: "still I see the icon on loading." While a screen loads it now shows a **shimmer skeleton of
+  its shape** (Facebook-style), never a spinning logo. One shared set in `src/components/ui/skeleton.tsx`
+  — `Skeleton` (the `.sk-shimmer` block, which stops under reduced-motion), `SkeletonCard`,
+  `ContentSkeleton` (a card + rows, inside a screen) and `ScreenSkeleton` (full screen with a header
+  row). Build loading states only from these.
+- DRY: `LoadingNote` (used by ~15 screens) and `DataLoader` now render skeletons, so every screen that
+  used them switched at once with no per-file change; `AuthGate` and `/` show `ScreenSkeleton` instead
+  of `BrandLoader`. `BrandLoader` stays only on the sign-in screen. Proven in the harness: a loading
+  Money screen shows shimmer blocks and no icon (`pw-e2e/motion-shot.spec.ts`).

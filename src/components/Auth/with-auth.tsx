@@ -4,7 +4,7 @@
 import { useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { useAuthUser } from '@/firebase/auth/use-auth-user';
-import { BrandLoader } from '@/components/app/brand-loader';
+import { ScreenSkeleton } from '@/components/ui/skeleton';
 import { useAccess } from '@/lib/access';
 import { signOut } from '@/firebase/auth/auth-service';
 
@@ -33,12 +33,12 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
   }, [loading, user, access, router]);
 
   if (loading) {
-    return <BrandLoader />;
+    return <ScreenSkeleton />;
   }
 
   if (!user || !allowed) {
     // Redirecting to sign-in: keep the loader up instead of a blank screen.
-    return <BrandLoader />;
+    return <ScreenSkeleton />;
   }
 
   return <>{children}</>;
