@@ -100,13 +100,21 @@ Android phone ── Capacitor shell (APK) ──loads──▶ live site on Ver
 ## 5. Design rules (every module, every screen)
 
 ### Colour and theme
+- **One place to change the colour (28 Dec 2026):** the `PALETTE` block at the top of `:root` in
+  `globals.css`. `--brand` (+ `--brand-light` for dark, `--brand-tint`/`-ink` for the soft wash, and
+  their `-dark` variants) is the single accent every personal app uses; `--ledger-color` /
+  `--ledger-light` is the shop's green. Everything else (`--primary`, `--ring`, `--tint`, each
+  `--module-<id>`, each `--icon-<id>`, the body gradient) derives from these, so changing `--brand`
+  recolours the whole app. The block lists ready-to-paste HSL values for Indigo (current), Royal,
+  Teal, Emerald, Forest, Clay, Plum, Berry, Slate and Graphite.
+- **Home apps share the one accent; the Ledger (shop) is green throughout** — a deliberate
+  two-context split (home = `--brand`, shop = `--ledger-color`). The per-app rainbow (rose/teal/
+  purple/amber) was dropped for a single premium accent (owner, Dec 2026).
 - Use only theme tokens from `globals.css` (`background`, `card`, `foreground`, `primary`, `muted`,
-  `border`, `destructive`, `ok`, `warn`, `brand-green`, `brand-amber`). No raw hex colours in new code.
-- Status text uses `ok` (done, paid) and `warn` (due, running out); both pass 4.5:1 in light and
-  dark. `brand-amber` is too light for text on white.
-- Each app has a colour token `--module-<id>` (blue Stock, amber-brown Gold & Power, rose
-  Medicines, teal Milk, purple Money, green Ledger, from `data-module`; ink for the Apps launcher,
-  `data-module="home"`; blue on Settings and screens outside any app).
+  `border`, `destructive`, `ok`, `warn`, `tint`). No raw hex colours in new code.
+- Status text uses `ok` (done, paid) and `warn` (due, running out); both pass 4.5:1 in light and dark.
+- `--module-<id>` is still the per-app token read by the launcher and `--app-bar`, but every personal
+  app now resolves it to `--brand`; `--module-ledger` is the green; `--module-home` is the launcher ink.
 - v3 tokens (outside the Ledger): `background` is the white page, `card` the soft grey card
   (#F2F4F7, dark #1E1F21), `--app-bar` equals the page colour (light top). `tint` /
   `tint-foreground` is each app's soft container colour (icon circles, tonal buttons, the selected

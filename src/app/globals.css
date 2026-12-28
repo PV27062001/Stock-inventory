@@ -11,7 +11,27 @@
     --card-foreground: 220 9% 13%;
     --popover: 0 0% 100%;
     --popover-foreground: 220 9% 13%;
-    --primary: 214 82% 51%;         /* #1A73E8 Google blue */
+    /* ============================================================================
+       PALETTE — CHANGE THE APP COLOUR HERE. This block is the only place to edit.
+       Values are HSL as "H S% L%" (no hsl() wrapper). Swap --brand (and the matching
+       --brand-light / --brand-tint lines) to recolour every app at once.
+       Ready accents to paste as  --brand / --brand-light :
+         Indigo 243 45% 45% / 243 60% 73%     Royal  222 63% 50% / 222 80% 77%
+         Teal   175 74% 27% / 174 55% 55%      Emerald 157 76% 28% / 152 50% 58%
+         Forest 130 39% 31% / 130 42% 60%      Clay    16 58% 42% /  16 72% 71%
+         Plum   311 34% 37% / 311 46% 71%      Berry  338 56% 42% / 338 72% 73%
+         Slate  222 23% 35% / 222 32% 71%      Graphite 40 8% 16% /  40 10% 90%
+       ============================================================================ */
+    --brand: 243 45% 45%;              /* the one accent for every personal app */
+    --brand-light: 243 60% 73%;        /* lighter, used in dark mode (dark ink sits on it) */
+    --brand-tint: 243 66% 94%;         /* soft wash: icon circles, tonal buttons, chips, tabs */
+    --brand-tint-ink: 244 50% 26%;
+    --brand-tint-dark: 243 38% 30%;    /* the same wash in dark mode */
+    --brand-tint-ink-dark: 243 70% 90%;
+    --ledger-color: 137 50% 34%;       /* the shop (Ledger) keeps its own green, also central */
+    --ledger-light: 137 45% 55%;
+
+    --primary: var(--brand);
     --primary-foreground: 0 0% 100%;
     --secondary: 210 17% 95%;       /* #F1F3F4 Google grey-100 */
     --secondary-foreground: 220 9% 13%;
@@ -23,7 +43,7 @@
     --destructive-foreground: 0 0% 100%;
     --border: 216 8% 87%;           /* #DADCE0 Google grey-300 */
     --input: 216 8% 87%;
-    --ring: 214 82% 51%;
+    --ring: var(--brand);
     --radius: 1rem;
     --chart-1: 214 82% 51%;         /* blue */
     --chart-2: 136 65% 34%;         /* green */
@@ -31,12 +51,12 @@
     --chart-4: 28 95% 53%;          /* orange */
     --chart-5: 280 68% 60%;         /* purple */
     /* One colour per app (src/modules/registry.ts `colorVar`); the launcher tiles use them. */
-    --module-personal: 214 82% 51%; /* blue */
-    --module-ledger: 137 65% 34%;   /* green */
-    --module-medicines: 345 70% 42%; /* rose */
-    --module-milk: 192 85% 30%;     /* teal */
-    --module-money: 262 52% 47%;    /* purple */
-    --module-goldpower: 30 70% 32%; /* amber-brown */
+    --module-personal: var(--brand);
+    --module-ledger: var(--ledger-color);
+    --module-medicines: var(--brand);
+    --module-milk: var(--brand);
+    --module-money: var(--brand);
+    --module-goldpower: var(--brand);
     /* The Apps launcher's ink: its top bar and opens-first card. */
     --module-home: 222 30% 15%;
     /* App colours for icons on cards: the app colour in light, a lighter one in dark (see .dark). */
@@ -77,11 +97,13 @@
   :root[data-module='milk'] { --primary: var(--module-milk); --ring: var(--module-milk); }
   :root[data-module='money'] { --primary: var(--module-money); --ring: var(--module-money); }
   :root[data-module='goldpower'] { --primary: var(--module-goldpower); --ring: var(--module-goldpower); }
+  /* The Ledger (shop) is green throughout — bar, buttons, icons — so it reads as its own context. */
+  :root[data-module='ledger'] { --primary: var(--module-ledger); --ring: var(--module-ledger); }
   /* Dark mode lightens the app colour, so text on it is dark ink (white would be under 4.5:1). */
-  :root.dark[data-module='goldpower'] { --primary: 32 80% 52%; --ring: 32 80% 52%; --primary-foreground: 222 30% 10%; }
-  :root.dark[data-module='medicines'] { --primary: 345 75% 64%; --ring: 345 75% 64%; --primary-foreground: 222 30% 10%; }
-  :root.dark[data-module='milk'] { --primary: 190 72% 48%; --ring: 190 72% 48%; --primary-foreground: 222 30% 10%; }
-  :root.dark[data-module='money'] { --primary: 262 72% 72%; --ring: 262 72% 72%; --primary-foreground: 222 30% 10%; }
+  :root.dark[data-module='goldpower'],
+  :root.dark[data-module='medicines'],
+  :root.dark[data-module='milk'],
+  :root.dark[data-module='money'] { --primary: var(--brand-light); --ring: var(--brand-light); --primary-foreground: 243 45% 15%; }
 
   /* v3, Google-app style (SPEC §5 "Look"): every screen except the Ledger has a LIGHT top. The page
      colour runs up under the status bar (the APK picks dark status icons by luminance, see
@@ -98,22 +120,18 @@
     --input: 216 12% 80%;
     --app-bar: var(--background);
   }
-  :root { --tint: 217 92% 91%; --tint-foreground: 216 87% 15%; }
+  :root { --tint: var(--brand-tint); --tint-foreground: var(--brand-tint-ink); }
   :root[data-module='home'] { --tint: 216 9% 92%; --tint-foreground: 0 0% 12%; }
-  :root[data-module='medicines'] { --tint: 351 100% 93%; --tint-foreground: 339 100% 12%; }
-  :root[data-module='milk'] { --tint: 193 71% 88%; --tint-foreground: 194 100% 8%; }
-  :root[data-module='money'] { --tint: 265 100% 93%; --tint-foreground: 262 100% 18%; }
-  :root[data-module='goldpower'] { --tint: 28 100% 87%; --tint-foreground: 30 100% 9%; }
-  /* The Ledger's selected tab stays as it was: a 15% wash of the blue primary. */
-  :root[data-module='ledger'] { --tint: 214 82% 51% / 0.15; --tint-foreground: 214 82% 51%; }
+  /* The Ledger's selected tab: a 15% wash of its own green. */
+  :root[data-module='ledger'] { --tint: var(--ledger-color) / 0.15; --tint-foreground: var(--ledger-color); }
   .dark {
     --module-home: 224 26% 13%;
-    --icon-personal: 214 90% 66%;
-    --icon-ledger: 137 52% 55%;
-    --icon-medicines: 345 75% 68%;
-    --icon-milk: 190 72% 55%;
-    --icon-money: 262 72% 76%;
-    --icon-goldpower: 36 85% 60%;
+    --icon-personal: var(--brand-light);
+    --icon-ledger: var(--ledger-light);
+    --icon-medicines: var(--brand-light);
+    --icon-milk: var(--brand-light);
+    --icon-money: var(--brand-light);
+    --icon-goldpower: var(--brand-light);
     --ok: 137 55% 48%;
     --warn: 38 92% 55%;
     --background: 222 18% 11%;
@@ -122,8 +140,8 @@
     --card-foreground: 210 20% 98%;
     --popover: 222 16% 16%;
     --popover-foreground: 210 20% 98%;
-    --primary: 214 90% 60%;
-    --primary-foreground: 0 0% 100%;
+    --primary: var(--brand-light);
+    --primary-foreground: 243 45% 15%;
     --secondary: 222 14% 22%;
     --secondary-foreground: 210 20% 98%;
     --muted: 222 14% 20%;
@@ -134,7 +152,7 @@
     --destructive-foreground: 0 0% 100%;
     --border: 222 14% 24%;
     --input: 222 14% 24%;
-    --ring: 214 90% 60%;
+    --ring: var(--brand-light);
   }
   /* v3 dark: Google's dark greys. After `.dark` and more specific than the light v3 block. */
   :root.dark:not([data-module='ledger']) {
@@ -145,19 +163,19 @@
     --muted: 220 5% 17%;
     --border: 220 5% 21%;
     --input: 220 5% 32%;
-    --tint: 217 90% 33%;
-    --tint-foreground: 217 92% 91%;
+    --tint: var(--brand-tint-dark);
+    --tint-foreground: var(--brand-tint-ink-dark);
   }
   /* The blue apps (Stock, Settings, sign-in) also lighten their primary in dark, with dark ink on it. */
   :root.dark:not([data-module]),
   :root.dark[data-module='home'],
-  :root.dark[data-module='personal'] { --primary: 217 92% 83%; --ring: 217 92% 83%; --primary-foreground: 220 77% 23%; }
+  :root.dark[data-module='personal'] { --primary: var(--brand-light); --ring: var(--brand-light); --primary-foreground: 243 45% 15%; }
   :root.dark[data-module='home'] { --tint: 225 3% 24%; --tint-foreground: 0 0% 89%; }
-  :root.dark[data-module='medicines'] { --tint: 342 65% 29%; --tint-foreground: 351 100% 93%; }
-  :root.dark[data-module='milk'] { --tint: 191 100% 19%; --tint-foreground: 193 71% 88%; }
-  :root.dark[data-module='money'] { --tint: 260 53% 35%; --tint-foreground: 265 100% 93%; }
-  :root.dark[data-module='goldpower'] { --tint: 34 100% 21%; --tint-foreground: 28 100% 87%; }
-  :root.dark[data-module='ledger'] { --tint: 214 90% 60% / 0.15; --tint-foreground: 214 90% 60%; }
+  :root.dark[data-module='medicines'],
+  :root.dark[data-module='milk'],
+  :root.dark[data-module='money'],
+  :root.dark[data-module='goldpower'] { --tint: var(--brand-tint-dark); --tint-foreground: var(--brand-tint-ink-dark); }
+  :root.dark[data-module='ledger'] { --tint: var(--ledger-light) / 0.15; --tint-foreground: var(--ledger-light); --primary: var(--ledger-light); --ring: var(--ledger-light); --primary-foreground: 137 55% 12%; }
 }
 
 @layer base {
@@ -166,7 +184,7 @@
   }
   body {
     @apply bg-background text-foreground font-body;
-    background-image: radial-gradient(1100px 520px at 100% -8%, rgba(26, 115, 232, 0.06), transparent 60%);
+    background-image: radial-gradient(1100px 520px at 100% -8%, hsl(var(--brand) / 0.05), transparent 60%);
     background-attachment: fixed;
     -webkit-tap-highlight-color: transparent;
   }
