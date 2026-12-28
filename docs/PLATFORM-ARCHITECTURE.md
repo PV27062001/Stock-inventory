@@ -294,6 +294,49 @@ flowchart LR
   (`ledgerCustomers`, `ledgerItems`, `ledgerRentals`); the rental flag becomes a household module
   setting instead of a build-time env var.
 
+## 4b. Child file sharing (design, 28 Dec 2026 - not built; needs Phase 1 first)
+
+A household manager (a parent) can view photos/files a **child member** has shared, as transparent
+parental controls (like Google Family Link). Chosen scope: **minor children only**, **always visible
+to the child**. Covert access is out of scope and will not be built, whatever a T&C says. Honest
+note: a Terms & Conditions page does not by itself make this lawful - see "Legal" below.
+
+### Rules
+- **Only the manager, only over members with `ageGroup: child`** that this manager added in this
+  household. Never adult-to-adult, never across households.
+- **The child always sees it.** The child's screen carries a permanent, non-dismissable line while
+  sharing is on: *"Appa can see photos you add here."* (Tamil under it.) There is no stealth mode and
+  no way to keep the label off while sharing.
+- **Consent is recorded.** Either the child taps *Share with family*, or the manager turns it on for
+  a young child and the consent + date is stored and shown to the child. Turning it off stops new
+  access immediately.
+- **Files stay in the household.** Shared files live in that household's own Firebase Storage under
+  `households/{hid}/childShares/{childUid}/...`; `storage.rules` allow the child (own) and the manager
+  (read) only. Nothing is sent to any third party.
+- **Activity log the child can see:** `households/{hid}/childShares/{childUid}/accessLog/{id}`
+  = `{ viewedBy, at }`, written by the server when the manager opens a file; shown on the child's
+  screen.
+
+### Android side
+- Use the **Android 13+ Photo Picker** (`ActivityResultContracts.PickVisualMedia`), so the child
+  shares only the items they pick - no broad `READ_MEDIA_IMAGES`/`READ_EXTERNAL_STORAGE` grant. On
+  older APKs fall back to `READ_MEDIA_IMAGES` (API 33+) / `READ_EXTERNAL_STORAGE` (<= API 32), behind
+  the existing runtime-permission flow (spec 01 setup, spec 08). Needs an APK with the picker plugin.
+- Verify our own build does only this: run **MobSF** and **jadx** over the APK as part of review,
+  and **mitmproxy** against a test device to confirm files go only to the household's Firebase and
+  nowhere else. (Security-scan MobSF before running it, per CLAUDE.md.)
+
+### Legal (before any real use, and mandatory before public release)
+- A T&C/EULA page and a **privacy policy** page in the app (static routes, linked from Settings and
+  shown on first sign-in). These inform; they do not authorise.
+- India **DPDP Act 2023**: a child is under 18. Processing a child's personal data needs
+  **verifiable consent of a parent/guardian**, and no tracking or behavioural monitoring of children.
+  The transparent, parent-as-manager, child-sees-everything model fits "parental controls", but a
+  **published multi-family app must get a lawyer's review** and real verifiable-consent flow before
+  launch. For a single family's own private use this is lower risk, but still transparent by design.
+- Record of consent, the ability to withdraw it, and data export/delete (already on the Phase 5 list)
+  cover the child's and parent's rights.
+
 ## 5. Roadmap (each phase is shippable)
 0. **Hardening now, no data-model change** (DONE 28 Dec 2026, see SPEC §6 and spec 01 "One sign-in
    guard"; the AI actions take an ID token argument instead of a server `verifyUser(req)`, and the
@@ -315,6 +358,9 @@ flowchart LR
 2. **Medicines** + APK 1.6 native reminders.
 3. **Milk counter.**
 4. **Bills & income.**
+4b. **Child file sharing** (section 4b): the child Photo-Picker share flow, the manager's view, the
+    always-on child indicator + access log, and the Terms/privacy pages. Needs the Phase 1 member
+    model (`ageGroup: child`) and a new APK with the Photo Picker. Lawyer review before public use.
 5. **Open sign-up to the public:** App Check, per-household quotas, privacy policy, data export
    and delete (DPDP), a member limit per plan and, later, paid plans.
    (AI monthly advice comes after this, once data exists.)
