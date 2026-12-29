@@ -2,17 +2,17 @@
 
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { Plus, Check, Trash2, Repeat, Lock, ChevronLeft } from 'lucide-react';
+import { Plus, Check, Trash2, Repeat, Lock, ChevronLeft, Mail } from 'lucide-react';
 import { PageHeader } from '@/components/ui/page-header';
 import { Switch } from '@/components/ui/switch';
 import { useFamily } from '@/hooks/use-family';
 import {
   ROLE_META, FAMILY_MODULES, LEVELS, CAP_KEYS,
-  roleDefaults, addMember, updateMember, removeMember, setActive, isCustom,
+  roleDefaults, addMember, updateMember, removeMember, setActive, isCustom, inviteMailto,
   type Member, type RoleId, type Level, type CapKey,
 } from '@/lib/family';
 
-type Draft = { id: string | null; name: string; role: RoleId; emoji: string; perms: Member['perms']; caps: Member['caps'] };
+type Draft = { id: string | null; name: string; role: RoleId; emoji: string; email: string; perms: Member['perms']; caps: Member['caps'] };
 const CAP_LABEL: Record<CapKey, string> = { money: 'See money amounts', settings: 'Change settings & reminders', family: 'Manage family members' };
 
 export default function FamilyPage() {
@@ -40,8 +40,8 @@ export default function FamilyPage() {
     else router.push('/apps');
   };
 
-  const newMember = () => setDraft({ id: null, name: '', role: 'adult', emoji: ROLE_META.adult.emoji, ...roleDefaults('adult') });
-  const edit = (m: Member) => setDraft({ id: m.id, name: m.name, role: m.role, emoji: m.emoji, perms: { ...m.perms }, caps: { ...m.caps } });
+  const newMember = () => setDraft({ id: null, name: '', role: 'adult', emoji: ROLE_META.adult.emoji, email: '', ...roleDefaults('adult') });
+  const edit = (m: Member) => setDraft({ id: m.id, name: m.name, role: m.role, emoji: m.emoji, email: m.email ?? '', perms: { ...m.perms }, caps: { ...m.caps } });
 
   if (draft) return <Editor draft={draft} setDraft={setDraft} onClose={() => setDraft(null)} canDelete={draft.id !== null && draft.id !== 'owner'} />;
 
@@ -60,7 +60,9 @@ export default function FamilyPage() {
                     {m.id === active?.id && <span className="rounded-full bg-tint px-2 py-0.5 text-xs font-bold text-tint-foreground">You</span>}
                     {isCustom(m) && <span className="rounded-full bg-primary px-2 py-0.5 text-[10px] font-bold text-primary-foreground">Custom</span>}
                   </span>
-                  <span className="block text-sm text-muted-foreground">{ROLE_META[m.role].label}{isCustom(m) ? ' · edited access' : ''}</span>
+                  <span className="block truncate text-sm text-muted-foreground">
+                    {m.email ? m.email : `${ROLE_META[m.role].label}${isCustom(m) ? ' · edited access' : ''}`}
+                  </span>
                 </span>
                 <span className="shrink-0 text-muted-foreground">›</span>
               </button>
@@ -92,10 +94,13 @@ function Editor({ draft, setDraft, onClose, canDelete }: { draft: Draft; setDraf
   const setPerm = (id: (typeof FAMILY_MODULES)[number]['id'], lv: Level) => setDraft({ ...draft, perms: { ...draft.perms, [id]: lv } });
   const toggleCap = (k: CapKey) => setDraft({ ...draft, caps: { ...draft.caps, [k]: !draft.caps[k] } });
 
+  const email = draft.email.trim();
+  const emailOk = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
   const save = () => {
     const name = draft.name.trim() || ROLE_META[draft.role].label;
-    if (draft.id) updateMember(draft.id, { name, role: draft.role, emoji: draft.emoji, perms: draft.perms, caps: draft.caps });
-    else { const id = addMember({ name, role: draft.role, emoji: draft.emoji, perms: draft.perms, caps: draft.caps }); setActive(id); }
+    const fields = { name, role: draft.role, emoji: draft.emoji, email: emailOk ? email : undefined, perms: draft.perms, caps: draft.caps };
+    if (draft.id) updateMember(draft.id, fields);
+    else { const id = addMember(fields); setActive(id); }
     onClose();
   };
   const del = () => { if (draft.id) removeMember(draft.id); onClose(); };
@@ -116,6 +121,22 @@ function Editor({ draft, setDraft, onClose, canDelete }: { draft: Draft; setDraf
           <label htmlFor="mname" className="text-sm font-medium text-muted-foreground">Name · பெயர்</label>
           <input id="mname" value={draft.name} onChange={(e) => setDraft({ ...draft, name: e.target.value })} placeholder="e.g., Mani"
             className="h-14 w-full rounded-2xl border border-transparent bg-card px-4 text-lg" />
+        </div>
+
+        {/* Adding a member and inviting them is one thing: give an email to send the join invite. */}
+        <div className="space-y-2">
+          <label htmlFor="memail" className="text-sm font-medium text-muted-foreground">Email — to invite them · அழைப்பு <span className="font-normal">(optional)</span></label>
+          <input id="memail" type="email" inputMode="email" autoComplete="off" value={draft.email}
+            onChange={(e) => setDraft({ ...draft, email: e.target.value })} placeholder="name@gmail.com"
+            className="h-14 w-full rounded-2xl border border-transparent bg-card px-4 text-lg" />
+          {emailOk ? (
+            <a href={inviteMailto({ name: draft.name.trim(), email })}
+              className="flex min-h-12 w-full items-center justify-center gap-2 rounded-full bg-tint text-base font-semibold text-tint-foreground">
+              <Mail className="h-5 w-5" aria-hidden /> Send invite email
+            </a>
+          ) : (
+            <p className="px-1 text-xs text-muted-foreground">On a shared tablet most people need no email. Add one for someone who will use their own phone, then send the invite.</p>
+          )}
         </div>
 
         {!isOwner && (

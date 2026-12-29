@@ -21,10 +21,17 @@ the signed-in account's. Deciding what each person sees happens on the device.
 - **FamilyGate** (`src/components/family/family-gate.tsx`), wrapped by `AuthGate` after "allowed":
   ensures the owner profile, and — only when there is more than one profile — shows **"Who's using?"**
   once per session (shared-tablet step; `sessionStorage veedu-picked`).
-- **Settings → Family** (`/settings/family`): list members (role chip, "You", "Custom" tag), add/edit
-  (name, role presets, a **per-app** Hidden→Full editor that overrides the role, capability switches),
-  remove, and **Switch profile**. Only a profile with `caps.family` (a Manager) can manage; others see
-  a locked notice. Linked from Settings → Options.
+- **Settings → Family** (`/settings/family`): the **one** place for members. List (role chip, "You",
+  "Custom" tag, email when set), add/edit (name, **optional email**, role presets, a **per-app**
+  Hidden→Full editor that overrides the role, capability switches), remove, and **Switch profile**.
+  Only a profile with `caps.family` (a Manager) can manage; others see a locked notice. Linked from
+  Settings → Options.
+- **Adding a member *is* the invite** (29 Dec 2026): a member may carry an `email`; when it's valid the
+  editor shows **Send invite email** — a real `mailto:` (`inviteMailto`/`APP_URL` in `family.ts`) that
+  opens the head's mail app with a prefilled "open the app, sign in with Google to join" message. Works
+  with no backend. On a shared tablet most profiles need no email; it's for someone on their own phone.
+  The old **duplicate** family block on `/settings` (a non-functional `son@example.com` + "Invite" mock,
+  separate from this page) was **removed** — it was the "two separate family things" bug.
 - **Launcher enforcement** (`/apps`): apps the active profile can't open show **locked** (greyed, 🔒,
   "No access") instead of opening; the opens-first app and the To-do list skip inaccessible apps.
 - **NoAccess** (`src/components/Auth/no-access.tsx`): see SPEC §6. Shown by `AuthGate` and the login
@@ -35,9 +42,11 @@ the signed-in account's. Deciding what each person sees happens on the device.
    `caps.money` is off, show the greeting/name as the active profile, and the **kids UI** for a child.
 3. **Request access flow** — a locked app lets the member ask the head; the head gets a notification and
    approves with a level (View / Add·edit / Full). (Prototype: the family-access artifact.)
-4. **Email invites** — invite someone on their own phone; they sign in with Google and join. This needs
-   the real **households** data model (server-side isolation) and is the big backend piece; children
-   stay device-only to avoid Google Play's Families Policy.
+4. **Email invites — delivery is done (mailto); cross-device *access* is not.** The head can now email an
+   invite from the add-member flow, but the invitee actually getting in still depends on the server
+   allow-list (`SRIAMMAN_ALLOWED_EMAILS`) and, for true per-family isolation on their own phone, the real
+   **households** data model (server-side) — the big backend piece. Children stay device-only to avoid
+   Google Play's Families Policy.
 
 ## Verify
 - Stage 1: `tsc`, lint and production build clean. Harness (29 Dec 2026): a seeded child profile locks

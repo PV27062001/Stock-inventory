@@ -16,8 +16,27 @@ export interface Member {
   name: string;
   role: RoleId;
   emoji: string;
+  /** Optional: the person's email. Adding a member and inviting them is one thing — this is the invite.
+   *  On a shared tablet most profiles need no email; it is for someone who will use their own phone. */
+  email?: string;
   perms: Record<ModuleId, Level>;
   caps: Caps;
+}
+
+/** The home address the invite email points the person to (the live app the Android shell also loads). */
+export const APP_URL = 'https://amman-samiyana-kadai.vercel.app';
+
+/** A ready-to-send Google-sign-in invite. Opens the head's own mail app — works with no backend. */
+export function inviteMailto(m: { name?: string; email?: string }): string {
+  const to = encodeURIComponent(m.email ?? '');
+  const subject = encodeURIComponent('Veedu — join our family');
+  const body = encodeURIComponent(
+    `${m.name ? m.name + ',\n\n' : ''}` +
+      `You've been added to our family on Veedu (வீடு), the home app.\n\n` +
+      `Open ${APP_URL} on your phone and sign in with this Google account to join.\n\n` +
+      `— sent from Veedu`,
+  );
+  return `mailto:${to}?subject=${subject}&body=${body}`;
 }
 export interface FamilyState {
   members: Member[];
