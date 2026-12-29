@@ -15,6 +15,11 @@ import type { ModuleId } from '@/modules/registry';
 /** One line for today on an app's launcher tile. `warn` = something still to do today. */
 export type TodayStatus = { tone: 'ok' | 'warn' | 'muted'; text: string };
 
+// Last-known status for today, kept outside React so the launcher shows it the instant you come back
+// from a module instead of flashing empty ("All done") and re-fetching. Keyed by the day; a new day
+// starts fresh. The effects below still refresh it quietly in the background.
+let statusCache: { day: string; data: Partial<Record<ModuleId, TodayStatus>> } = { day: '', data: {} };
+
 /**
  * Today's status for each app, for the Apps launcher. Each app loads on its own, so one slow or
  * failing source never holds up the rest; a failure just leaves that tile without a line.
@@ -22,11 +27,19 @@ export type TodayStatus = { tone: 'ok' | 'warn' | 'muted'; text: string };
 export function useTodayStatus(): Partial<Record<ModuleId, TodayStatus>> {
   const { user } = useAuthUser();
   const { items, loading: itemsLoading } = useInventory();
-  const [status, setStatus] = useState<Partial<Record<ModuleId, TodayStatus>>>({});
   const today = dayKey();
   const month = monthKey();
+  // Start from today's cached status (instant on return); a new day starts empty.
+  const [status, setStatus] = useState<Partial<Record<ModuleId, TodayStatus>>>(() =>
+    statusCache.day === today ? statusCache.data : {},
+  );
 
-  const set = (id: ModuleId, s: TodayStatus) => setStatus((prev) => ({ ...prev, [id]: s }));
+  const set = (id: ModuleId, s: TodayStatus) =>
+    setStatus((prev) => {
+      const next = { ...prev, [id]: s };
+      statusCache = { day: today, data: next }; // keep the cache warm for the next visit
+      return next;
+    });
 
   useEffect(() => {
     if (!user) return;
