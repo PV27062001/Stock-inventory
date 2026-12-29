@@ -17,7 +17,10 @@ the signed-in account's. Deciding what each person sees happens on the device.
   and overridable for any role (even Adult). Helpers: `canOpen`, `canEdit`, `hasCap`, `isCustom`,
   `ensureOwner` (creates the owner's Manager profile on first run, so a single user is unchanged).
   Hook `src/hooks/use-family.ts` (`useFamily` → members + `active`). With no profiles set, everything
-  is allowed, so nothing breaks.
+  is allowed, so nothing breaks. **The family head** (anyone with `caps.family`) is the admin and always
+  gets Full on every app — `levelFor` short-circuits to 3 — so the head is never locked out.
+  `FAMILY_MODULES` lists **all six launcher apps** including **Ledger** (📒), so every app is tunable per
+  person; the `FULL` preset grants `ledger: 3` (it had been `0`, which wrongly hid Ledger from the head).
 - **FamilyGate** (`src/components/family/family-gate.tsx`), wrapped by `AuthGate` after "allowed":
   ensures the owner profile, and — only when there is more than one profile — shows **"Who's using?"**
   once per session (shared-tablet step; `sessionStorage veedu-picked`).

@@ -50,16 +50,18 @@ export const ROLE_META: Record<RoleId, { label: string; ta: string; emoji: strin
   child: { label: 'Child', ta: 'குழந்தை', emoji: '👶', desc: 'Just tick their own medicines.' },
 };
 
-// The apps shown in the family permission editor (ledger/rentals is feature-flagged off, so it is left out).
+// The apps shown in the family permission editor — every launcher app, so any of them is tunable per
+// person (the Ledger app is on the launcher; only its Rentals *tab* is feature-flagged off).
 export const FAMILY_MODULES: { id: ModuleId; name: string; ta: string; emoji: string }[] = [
   { id: 'medicines', name: 'Medicines', ta: 'மருந்து', emoji: '💊' },
   { id: 'milk', name: 'Milk', ta: 'பால்', emoji: '🥛' },
   { id: 'money', name: 'Money', ta: 'பணம்', emoji: '💰' },
   { id: 'personal', name: 'Stock', ta: 'சரக்கு', emoji: '📦' },
   { id: 'goldpower', name: 'Gold & Power', ta: 'தங்கம்', emoji: '🪙' },
+  { id: 'ledger', name: 'Ledger', ta: 'கணக்கு', emoji: '📒' },
 ];
 
-const FULL: Record<ModuleId, Level> = { medicines: 3, milk: 3, money: 3, personal: 3, goldpower: 1, ledger: 0 };
+const FULL: Record<ModuleId, Level> = { medicines: 3, milk: 3, money: 3, personal: 3, goldpower: 1, ledger: 3 };
 export const ROLE_DEFAULTS: Record<RoleId, { perms: Record<ModuleId, Level>; caps: Caps }> = {
   manager: { perms: { ...FULL }, caps: { money: true, settings: true, family: true } },
   adult: { perms: { ...FULL }, caps: { money: true, settings: true, family: false } },
@@ -124,7 +126,10 @@ export function setActive(id: string) {
 export const findActive = (s: FamilyState): Member | null => s.members.find((m) => m.id === s.activeId) ?? s.members[0] ?? null;
 
 // Permission reads. With no profiles set (the default), everything is allowed, so nothing breaks.
-export const levelFor = (m: Member | null, module: ModuleId): Level => (m ? m.perms[module] ?? 0 : 3);
+// The family head (a Manager / anyone with `caps.family`) is the admin and is never locked out of an
+// app — they always get Full. This stops "head can't open X" whenever a module's default is restrictive.
+export const levelFor = (m: Member | null, module: ModuleId): Level =>
+  !m ? 3 : m.caps.family ? 3 : m.perms[module] ?? 0;
 export const canOpen = (m: Member | null, module: ModuleId): boolean => levelFor(m, module) > 0;
 export const canEdit = (m: Member | null, module: ModuleId): boolean => levelFor(m, module) >= 2;
 export const hasCap = (m: Member | null, cap: CapKey): boolean => (m ? m.caps[cap] : true);
