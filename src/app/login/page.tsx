@@ -86,6 +86,12 @@ function LoginContent() {
           Sign in with Google
         </Button>
       </Card>
+
+      <p className="mt-6 text-center text-xs text-muted-foreground">
+        <a href="/privacy" className="underline">Privacy Policy</a>
+        <span className="mx-2">·</span>
+        <a href="/terms" className="underline">Terms of Use</a>
+      </p>
     </main>
   );
 }

@@ -43,8 +43,12 @@ First submission is kept lean so the review and the **Data Safety** form are sim
   shared) — not "collected" in the Data Safety sense.
 - **App activity / other:** the family's stock, milk and money entries are **stored** in Firestore
   (Google Cloud), encrypted in transit, tied to the signed-in account; user can request deletion.
-- A **privacy policy URL is mandatory** — publish one before submitting (the `/terms` + `/privacy`
-  pages were drafted on `feature/family-child-files`; bring them over or host a simple policy).
+- A **privacy policy URL is mandatory** — now **live**: `/privacy` and `/terms` (public, outside the
+  sign-in group; middleware only gates `/kirayabook`). Aligned to the lean build (states **no photos/
+  files collected**, on-device profiles, DPDP children note). Store listing URL:
+  `https://amman-samiyana-kadai.vercel.app/privacy`. **TODO(owner):** set a real contact in
+  `src/lib/legal-meta.ts` (`CONTACT_EMAIL`, currently a placeholder) and have a lawyer review before
+  public release — the pages carry a visible "draft" banner until then.
 
 ## Architecture — important
 The Android app is a thin Capacitor shell that loads the **live site**
@@ -54,5 +58,6 @@ takes effect once this branch is **deployed to that production URL**. Before pub
 2. Then build the signed AAB and submit.
 
 ## Still to do before submit (not code)
-- Privacy policy URL, app icon + screenshots + store listing, signed AAB (upload key), the Exact-Alarm
-  and Full-Screen-Intent declarations, content rating questionnaire.
+- ~~Privacy policy URL~~ — **done** (`/privacy`, `/terms` live). Set `CONTACT_EMAIL` to a real inbox.
+- App icon + screenshots + store listing, signed AAB (upload key), the Exact-Alarm and Full-Screen-Intent
+  declarations, content rating questionnaire, Data Safety form (no photos/files collected).
