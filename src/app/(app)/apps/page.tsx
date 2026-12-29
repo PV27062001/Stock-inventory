@@ -2,11 +2,13 @@
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { ArrowRight, Check, ChevronRight, Settings } from 'lucide-react';
+import { ArrowRight, Check, ChevronRight, Lock, Settings } from 'lucide-react';
 import { HeaderButton } from '@/components/ui/page-header';
 import { pill } from '@/components/apps/shared';
 import { useTodayStatus } from '@/components/apps/use-today-status';
 import { useAuthUser } from '@/firebase/auth/use-auth-user';
+import { useFamily } from '@/hooks/use-family';
+import { canOpen } from '@/lib/family';
 import { useLanguage } from '@/hooks/use-language';
 import { useStartPage } from '@/hooks/use-start-page';
 import { MODULES, getModule } from '@/modules/registry';
@@ -47,6 +49,7 @@ function AppsPage() {
   const { user } = useAuthUser();
   const { startPage, loaded } = useStartPage();
   const status = useTodayStatus();
+  const { active } = useFamily();
 
   const firstName = user?.displayName?.split(' ')[0];
   // The phone's clock, read after the first paint: the server renders in UTC, so a greeting worked
@@ -57,9 +60,11 @@ function AppsPage() {
   const hello = hour < 0 ? 'Hello' : hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening';
   const greeting = `${hello}${firstName ? `, ${firstName}` : ''}`;
   const date = now ? `${now.toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'short' })} · ${TA_DAYS[now.getDay()]}` : ' ';
-  const first = loaded && startPage !== 'apps' ? getModule(startPage) : undefined;
+  const firstMod = loaded && startPage !== 'apps' ? getModule(startPage) : undefined;
+  // Respect the active profile's access: don't feature, list in To-do, or open an app it can't use.
+  const first = firstMod && canOpen(active, firstMod.id) ? firstMod : undefined;
   const others = MODULES.filter((m) => m.id !== first?.id);
-  const todo = MODULES.filter((m) => status[m.id]?.tone === 'warn');
+  const todo = MODULES.filter((m) => status[m.id]?.tone === 'warn' && canOpen(active, m.id));
 
   return (
     <main className="min-h-screen bg-background text-foreground">
@@ -133,6 +138,24 @@ function AppsPage() {
         <ul className="grid grid-cols-3 gap-x-2 gap-y-5">
           {others.map((m) => {
             const s = status[m.id];
+            // Apps this profile can't use stay visible but locked (so they know to ask), not opened.
+            if (active && !canOpen(active, m.id)) {
+              return (
+                <li key={m.id} className="flex">
+                  <div className="flex w-full flex-col items-center gap-1 text-center opacity-55" aria-label={`${m.name} — no access`}>
+                    <span className="relative">
+                      <AppCircle colorVar={m.colorVar} icon={m.icon} size="lg" />
+                      <span className="absolute -right-0.5 -top-0.5 flex h-6 w-6 items-center justify-center rounded-full bg-background text-muted-foreground ring-1 ring-border">
+                        <Lock className="h-3.5 w-3.5" aria-hidden />
+                      </span>
+                    </span>
+                    <span className="mt-1 text-base font-semibold leading-tight">{m.name}</span>
+                    <span className="break-words text-sm leading-snug text-muted-foreground">{m.nameTa}</span>
+                    <span className="min-h-5 text-sm font-medium leading-snug text-muted-foreground">No access</span>
+                  </div>
+                </li>
+              );
+            }
             return (
               <li key={m.id} className="flex">
                 <Link

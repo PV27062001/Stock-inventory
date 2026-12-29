@@ -7,11 +7,8 @@ import { useEffect, useState } from 'react';
 import { useLanguage } from '@/hooks/use-language';
 import { Button } from '@/components/ui/button';
 import { Switch } from '@/components/ui/switch';
-import { Label } from '@/components/ui/label';
-import { Input } from '@/components/ui/input';
-import { Moon, User, LogOut, ChevronRight, Plus, Mail, Bell, Check, LayoutGrid, AlarmClock, ShieldCheck, Volume2 } from 'lucide-react';
+import { Moon, User, Users, LogOut, ChevronRight, Bell, Check, LayoutGrid, AlarmClock, ShieldCheck, Volume2 } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { useUser } from '@/firebase';
 import { signOut } from '@/firebase/auth/auth-service';
 import { useDarkMode } from '@/hooks/use-dark-mode';
@@ -41,11 +38,6 @@ function SettingsPage() {
     }
   }, []);
 
-  const [email, setEmail] = useState('');
-  const [members, setMembers] = useState([
-    { id: '1', email: 'son@example.com', role: 'viewer' }
-  ]);
-
   const handleLogout = async () => {
     try {
       await signOut();
@@ -54,65 +46,11 @@ function SettingsPage() {
     }
   };
 
-  const handleAddMember = () => {
-    if (!email) return;
-    setMembers([...members, { id: Date.now().toString(), email, role: 'viewer' }]);
-    setEmail('');
-  };
-
   return (
     <>
       <PageHeader title={t('settings')} />
 
       <main className="mx-auto max-w-2xl space-y-6 p-4 pb-10">
-        {/* Family */}
-        <section className="space-y-2">
-          <h2 className={label}>{t('members')}</h2>
-          <div className={group}>
-            {members.map((member) => (
-              <div key={member.id} className="flex min-h-16 items-center gap-3 px-4 py-3">
-                <IconBadge icon={User} tone="muted" />
-                <div className="min-w-0">
-                  <p className="truncate text-base font-semibold">{member.email}</p>
-                  <p className="text-sm capitalize text-muted-foreground">{t(member.role as Parameters<typeof t>[0])}</p>
-                </div>
-              </div>
-            ))}
-            <Dialog>
-              <DialogTrigger asChild>
-                <button type="button" className="flex min-h-16 w-full items-center gap-3 px-4 py-3 text-left text-base font-semibold text-primary active:bg-secondary">
-                  <IconBadge icon={Plus} tone="tint" />
-                  {t('addMember')}
-                </button>
-              </DialogTrigger>
-              <DialogContent className="top-auto bottom-0 translate-y-0 rounded-t-2xl pb-[max(1.5rem,env(safe-area-inset-bottom))] sm:top-1/2 sm:bottom-auto sm:-translate-y-1/2 sm:rounded-3xl">
-                <DialogHeader>
-                  <DialogTitle>{t('addMember')}</DialogTitle>
-                </DialogHeader>
-                <div className="space-y-4 py-4">
-                  <div className="space-y-2">
-                    <Label htmlFor="email">{t('memberEmail')}</Label>
-                    <div className="relative">
-                      <Mail className="absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-muted-foreground" />
-                      <Input
-                        id="email"
-                        type="email"
-                        placeholder="email@example.com"
-                        value={email}
-                        onChange={(e) => setEmail(e.target.value)}
-                        className="h-12 rounded-2xl pl-12"
-                      />
-                    </div>
-                  </div>
-                  <Button onClick={handleAddMember} className="h-12 w-full rounded-full text-base font-semibold">
-                    {t('invite')}
-                  </Button>
-                </div>
-              </DialogContent>
-            </Dialog>
-          </div>
-        </section>
-
         {/* Language */}
         <section className="space-y-2">
           <h2 className={label}>{t('language')}</h2>
@@ -185,6 +123,15 @@ function SettingsPage() {
               <span className="min-w-0 flex-1">
                 <span className="block text-base font-semibold">Reminders</span>
                 <span className="block text-sm text-muted-foreground">நினைவூட்டல்</span>
+              </span>
+              <ChevronRight className="h-5 w-5 shrink-0 text-muted-foreground" aria-hidden />
+            </Link>
+
+            <Link href="/settings/family" className="flex min-h-16 items-center gap-3 px-4 py-3 active:bg-secondary">
+              <IconBadge icon={Users} tone="muted" />
+              <span className="min-w-0 flex-1">
+                <span className="block text-base font-semibold">Family</span>
+                <span className="block text-sm text-muted-foreground">குடும்பம் · members, invites & who can use each app</span>
               </span>
               <ChevronRight className="h-5 w-5 shrink-0 text-muted-foreground" aria-hidden />
             </Link>

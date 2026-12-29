@@ -283,6 +283,12 @@ time (`src/lib/allowed-users.ts`), together with `SRIAMMAN_FIREBASE_PROJECT_ID`.
 - The app asks `/api/access` after sign-in (`src/lib/access.ts`, `useAccess` in `with-auth` and the
   login page); an allowed account is remembered on the phone (`access-v1`), so the app opens at once
   and offline. If the server can't be reached the app opens: the database rules still protect data.
+- **No-access screen (29 Dec 2026):** a signed-in account that is NOT in the family no longer gets
+  silently signed out. `AuthGate` and the login page render `NoAccess` (`src/components/Auth/no-access.tsx`):
+  it shows the signed-in email (with copy), says Veedu is private to one family and to ask the head to
+  invite that email, and offers "Use another account" (the only thing that signs out). The account
+  stays signed in but can read nothing (rules + `/api/access` deny it). This is the friendly landing
+  for a stranger who installs from the Play Store. See `docs/specs/13-family-and-access.md`.
 - The database rules (`firestore.rules`, `storage.rules`, versioned, published with `firebase.json`
   or pasted into the Console) read the list from the Firestore document **`config/access`**
   `{ emails: ["…", "…"] }` (lower case), which no app can read or write. Keep it equal to
