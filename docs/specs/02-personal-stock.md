@@ -19,8 +19,14 @@ expires, and medicine reminders.
 - Grocery is selected by default; Medicine is one tap. A large Scan button is first (see 03).
 - First view: name and quantity (plus unit for groceries, dosage for medicines). Medicine reminder
   times stay visible.
-- Expiry, low-stock threshold and image are under **More details**, which opens automatically when
-  editing an item that has any of them.
+- Expiry and low-stock threshold are under **More details**, which opens automatically when
+  editing an item that has either.
+- **Play Store release variant (29 Dec 2026, `release/playstore`):** to keep the first submission's
+  permissions and Data Safety simple, the two file/gallery touch-points are removed here — the item
+  **image upload** (Firebase Storage) and **"Barcode from a photo"** (gallery picker). The **live
+  camera barcode scan is kept** (CAMERA only, nothing stored), plus "type the number". So the app
+  reads no gallery/files and stores no images. The full-featured version stays on
+  `feature/full-with-file-access` to fold back after launch.
 - **Save & scan next** saves, clears the form and reopens the scanner.
 - Scanning a pack already in stock opens it with quantity +1, so it is never duplicated.
 - The barcode is saved on groceries and medicines, and also into the family barcode list.

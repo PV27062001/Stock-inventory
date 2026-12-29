@@ -1,0 +1,48 @@
+# Play Store release notes (`release/playstore`)
+
+First submission is kept lean so the review and the **Data Safety** form are simple.
+
+## Branches
+- **`release/playstore`** — lean, publish-ready. Everything in `main` **minus** the two file/gallery
+  touch-points in Stock → Add item: the item **image upload** (Firebase Storage) and **"Barcode from a
+  photo"** (gallery picker). Deploy THIS to production before publishing (see "Architecture" below).
+- **`feature/full-with-file-access`** — the full-featured version (image upload + barcode-from-photo),
+  kept to fold back after launch.
+- `main` stays full-featured for now.
+
+## What a reviewer sees now
+- **No gallery/file access and no image storage.** The app reads no photos/files and uploads none.
+- **Barcode scanning is kept** via the **live camera** only (`getUserMedia` / native scanner) — nothing
+  is stored. The number can also be typed.
+
+## Android permissions (`android/app/src/main/AndroidManifest.xml`) and why each is there
+| Permission | Reason | Play Store note |
+|---|---|---|
+| `CAMERA` | Live barcode scan | Declare: used to scan product barcodes, not stored |
+| `POST_NOTIFICATIONS` | Medicine / milk reminders | standard |
+| `SCHEDULE_EXACT_ALARM`, `USE_EXACT_ALARM` | On-time, offline reminders | **needs the Exact Alarm declaration** (alarm/reminder app) |
+| `USE_FULL_SCREEN_INTENT` | Full-screen reminder when the phone is locked | **needs the Full-Screen Intent declaration** |
+| `SYSTEM_ALERT_WINDOW` | Reminder overlay | justify as reminder alerts; drop if not essential |
+| `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_MEDIA_PLAYBACK` | Reminder sound | standard |
+| `RECEIVE_BOOT_COMPLETED` | Re-arm reminders after a reboot | standard |
+| `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS` | Reminders survive Doze | justify briefly |
+| `VIBRATE`, `WAKE_LOCK`, `INTERNET` | — | standard |
+
+## Data Safety form (what to declare)
+- **Photos/files:** none collected or shared ✅ (that's the point of this branch).
+- **Personal:** email address — collected via Google sign-in, used for sign-in only.
+- **App activity / other:** the family's stock, milk and money entries are **stored** in Firestore
+  (Google Cloud), encrypted in transit, tied to the signed-in account; user can request deletion.
+- A **privacy policy URL is mandatory** — publish one before submitting (the `/terms` + `/privacy`
+  pages were drafted on `feature/family-child-files`; bring them over or host a simple policy).
+
+## Architecture — important
+The Android app is a thin Capacitor shell that loads the **live site**
+(`capacitor.config.ts` → `amman-samiyana-kadai.vercel.app`). So removing a feature in this branch only
+takes effect once this branch is **deployed to that production URL**. Before publishing:
+1. Deploy `release/playstore` to production (so the live app matches what Data Safety declares).
+2. Then build the signed AAB and submit.
+
+## Still to do before submit (not code)
+- Privacy policy URL, app icon + screenshots + store listing, signed AAB (upload key), the Exact-Alarm
+  and Full-Screen-Intent declarations, content rating questionnaire.

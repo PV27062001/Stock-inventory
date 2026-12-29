@@ -7,18 +7,17 @@ import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { backTo } from '@/lib/nav-stack';
 import { useInventory } from '@/firebase/firestore/use-inventory';
 import { getSharedBarcode, saveSharedBarcode } from '@/firebase/firestore/barcode-list';
-import { useFileUpload } from '@/firebase/storage/use-file-upload';
 import { useAuthUser } from '@/firebase/auth/use-auth-user';
 import { PageHeader } from '@/components/ui/page-header';
 import { LoadingOverlay } from '@/components/app/loading-overlay';
-import { BarcodeScanner, decodeBarcodeFromImage } from '@/components/app/barcode-scanner';
+import { BarcodeScanner } from '@/components/app/barcode-scanner';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import { Timestamp } from 'firebase/firestore';
-import { Pill, Utensils, Clock, ScanBarcode, Loader2, ChevronDown, ChevronRight, ImageIcon } from 'lucide-react';
+import { Pill, Utensils, Clock, ScanBarcode, Loader2, ChevronDown, ChevronRight } from 'lucide-react';
 import { Unit } from '@/types';
 import { BrandLoader } from '@/components/app/brand-loader';
 import { searchGroceries } from '@/lib/grocery-list';
@@ -41,7 +40,6 @@ function AddItemContent() {
   const editId = scannedItemId ?? linkedId;
   const { user } = useAuthUser();
   const { addItem, updateItem, items } = useInventory();
-  const { upload, loading: isUploading } = useFileUpload();
   // Read through refs because a scan finishes long after the render that started it.
   const itemsRef = useRef(items);
   itemsRef.current = items;
@@ -58,7 +56,6 @@ function AddItemContent() {
   const [dosage, setDosage] = useState<number | ''>(1);
   const [dailyAlert, setDailyAlert] = useState(false);
   const [reminderTimes, setReminderTimes] = useState<string[]>(['09:00']);
-  const [receipt, setReceipt] = useState<File | null>(null);
   const [isSaving, setIsSaving] = useState(false);
   const [error, setError] = useState('');
   const [showSuggestions, setShowSuggestions] = useState(false);
@@ -71,12 +68,7 @@ function AddItemContent() {
   const [typedCode, setTypedCode] = useState('');
   const [scanNote, setScanNote] = useState('');
   const [scannerNotice, setScannerNotice] = useState('');
-  // Barcode from a photo: ask first ("Allow photos"), then open the phone's picker.
-  const [askPhotos, setAskPhotos] = useState(false);
-  const [readingPhoto, setReadingPhoto] = useState(false);
-  const photoInputRef = useRef<HTMLInputElement>(null);
   const [showMore, setShowMore] = useState(false);
-  const [fileInputKey, setFileInputKey] = useState(0);
 
   useEffect(() => {
     const numDosage = Number(dosage || 1);
@@ -118,7 +110,7 @@ function AddItemContent() {
     setBarcode(it.barcode || '');
     setQuantity((it.quantity ?? 1) + (topUpRef.current ? 1 : 0));
     topUpRef.current = false;
-    if (it.expiryDate || it.lowStockThreshold != null || it.imageUrl) setShowMore(true);
+    if (it.expiryDate || it.lowStockThreshold != null) setShowMore(true);
     if (it.unit) setUnit(it.unit);
     if (it.lowStockThreshold != null) setLowStockThreshold(it.lowStockThreshold);
     if (it.dosage != null) setDosage(it.dosage);
@@ -157,19 +149,6 @@ function AddItemContent() {
     else if (result?.error) {
       setShowTypedCode(true);
       setScanNote(`Scanner problem: ${result.error}. Type the number under the barcode instead.`);
-    }
-  };
-
-  const readBarcodePhoto = async (file: File | undefined) => {
-    if (!file) return;
-    setReadingPhoto(true);
-    setScanNote('');
-    const code = await decodeBarcodeFromImage(file);
-    setReadingPhoto(false);
-    if (code) handleScanned(code);
-    else {
-      setShowTypedCode(true);
-      setScanNote('No barcode found in that photo. Try a sharper, straight photo of the lines, or type the number under it.');
     }
   };
 
@@ -243,8 +222,6 @@ function AddItemContent() {
     setLowStockThreshold('');
     setDosage(1);
     setDailyAlert(false);
-    setReceipt(null);
-    setFileInputKey((key) => key + 1);
     setShowMore(false);
   };
 
@@ -254,11 +231,6 @@ function AddItemContent() {
     setError('');
 
     try {
-      let imageUrl: string | undefined;
-      if (receipt) {
-        imageUrl = await upload(receipt, `receipts/${user.uid}/${Date.now()}_${receipt.name}`);
-      }
-
       // eslint-disable-next-line @typescript-eslint/no-explicit-any -- optional fields are added below
       const newItem: any = {
         name,
@@ -267,7 +239,6 @@ function AddItemContent() {
         expiryDate: expiryDate ? Timestamp.fromDate(new Date(expiryDate)) : null,
         lowStockThreshold: Number(lowStockThreshold) || null,
       };
-      if (imageUrl) newItem.imageUrl = imageUrl;
 
       if (barcode) newItem.barcode = barcode;
       if (category === 'Grocery') {
@@ -320,7 +291,7 @@ function AddItemContent() {
         subtitle={forMedicines ? 'Medicines' : 'Home Stock'}
         backHref={homeHref}
       />
-      <LoadingOverlay show={isSaving || isUploading} message="Saving inventory..." />
+      <LoadingOverlay show={isSaving} message="Saving inventory..." />
       {isScanning && <BarcodeScanner onDetected={handleScanned} onClose={() => setIsScanning(false)} notice={scannerNotice} />}
 
       <main className="px-4 py-5 pb-24">
@@ -354,46 +325,6 @@ function AddItemContent() {
                     </span>
                     <ChevronRight className="h-5 w-5 shrink-0" aria-hidden />
                   </button>
-                  {askPhotos ? (
-                    <div className="rounded-3xl bg-card p-4">
-                      <p className="text-base font-semibold">Allow access to your photos?</p>
-                      <p className="text-sm text-muted-foreground">Veedu opens your gallery or files so you can pick a photo of the barcode. Nothing else is read. · படத்தைத் தேர்வு செய்ய அனுமதி</p>
-                      <div className="mt-3 flex gap-2">
-                        <Button type="button" variant="outline" onClick={() => setAskPhotos(false)} className="h-12 flex-1 rounded-full border-border text-base font-semibold">Not now</Button>
-                        <Button
-                          type="button"
-                          onClick={() => {
-                            setAskPhotos(false);
-                            photoInputRef.current?.click();
-                          }}
-                          className="h-12 flex-1 rounded-full text-base font-semibold"
-                        >
-                          Allow
-                        </Button>
-                      </div>
-                    </div>
-                  ) : (
-                    <button
-                      type="button"
-                      disabled={readingPhoto || isLookingUp}
-                      onClick={() => setAskPhotos(true)}
-                      className="flex min-h-12 w-full items-center justify-center gap-2 rounded-full bg-card text-base font-semibold disabled:opacity-60"
-                    >
-                      {readingPhoto ? <Loader2 className="h-5 w-5 animate-spin" aria-hidden /> : <ImageIcon className="h-5 w-5" aria-hidden />}
-                      {readingPhoto ? 'Reading the photo…' : 'Barcode from a photo'}
-                      <span className="text-xs font-medium text-muted-foreground">படத்திலிருந்து</span>
-                    </button>
-                  )}
-                  <input
-                    ref={photoInputRef}
-                    type="file"
-                    accept="image/*"
-                    className="hidden"
-                    onChange={(e) => {
-                      readBarcodePhoto(e.target.files?.[0]);
-                      e.target.value = '';
-                    }}
-                  />
                   {showTypedCode ? (
                     <div className="flex gap-2">
                       <Input
@@ -543,19 +474,14 @@ function AddItemContent() {
                     <Label htmlFor="lowStockThreshold">Low Stock Alert Threshold (Optional)</Label>
                     <Input id="lowStockThreshold" type="number" className="h-14 rounded-2xl border-transparent bg-card px-4 text-lg" value={lowStockThreshold} onChange={(e) => setLowStockThreshold(e.target.value === '' ? '' : Number(e.target.value))} placeholder="e.g., 5" />
                   </div>
-
-                  <div className="space-y-2">
-                    <Label htmlFor="receipt">Image (Optional)</Label>
-                    <Input key={fileInputKey} id="receipt" type="file" accept="image/*" onChange={(e) => setReceipt(e.target.files ? e.target.files[0] : null)} className="h-14 flex-1 rounded-2xl border-transparent bg-card px-4 py-3.5" />
-                  </div>
                 </div>
               )}
 
-              <Button type="submit" className="h-14 w-full rounded-full bg-primary text-lg font-semibold text-primary-foreground hover:bg-primary" disabled={isUploading || isSaving}>
-                {isSaving || isUploading ? 'Saving...' : editId ? 'Update item' : `Add ${category}`}
+              <Button type="submit" className="h-14 w-full rounded-full bg-primary text-lg font-semibold text-primary-foreground hover:bg-primary" disabled={isSaving}>
+                {isSaving ? 'Saving...' : editId ? 'Update item' : `Add ${category}`}
               </Button>
               {!linkedId && (
-                <Button type="button" variant="outline" onClick={saveAndScanNext} className="h-12 w-full gap-2 rounded-full border border-border text-base font-semibold text-foreground" disabled={isUploading || isSaving}>
+                <Button type="button" variant="outline" onClick={saveAndScanNext} className="h-12 w-full gap-2 rounded-full border border-border text-base font-semibold text-foreground" disabled={isSaving}>
                   <ScanBarcode className="h-5 w-5" /> Save & scan next
                 </Button>
               )}
