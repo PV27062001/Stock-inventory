@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { useAuthUser } from '@/firebase/auth/use-auth-user';
 import { useFamily } from '@/hooks/use-family';
 import { ensureOwner, setActive, type Member } from '@/lib/family';
+import { ModuleGuard } from './module-guard';
 
 const PICKED = 'veedu-picked'; // set once per session after someone picks their profile
 
@@ -44,7 +45,8 @@ export function FamilyGate({ children }: { children: React.ReactNode }) {
       />
     );
   }
-  return <>{children}</>;
+  // Past the "who's using?" step: every route is checked against the active profile's access.
+  return <ModuleGuard>{children}</ModuleGuard>;
 }
 
 function WhoUsing({ members, onPick }: { members: Member[]; onPick: (id: string) => void }) {

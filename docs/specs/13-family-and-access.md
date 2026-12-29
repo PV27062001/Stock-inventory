@@ -37,12 +37,19 @@ the signed-in account's. Deciding what each person sees happens on the device.
   separate from this page) was **removed** — it was the "two separate family things" bug.
 - **Launcher enforcement** (`/apps`): apps the active profile can't open show **locked** (greyed, 🔒,
   "No access") instead of opening; the opens-first app and the To-do list skip inaccessible apps.
+- **Route guard** (`src/components/family/module-guard.tsx`, inside `FamilyGate` so it covers every
+  signed-in route — 29 Dec 2026): maps the path to its app (`moduleIdForPath`) and, if the active profile
+  can't open it, shows a "No access — ask the head" page **instead of the app**. Closes the direct-URL /
+  deep-link bypass the launcher lock alone left open. This is UX enforcement on a shared device, **not** a
+  security boundary (everyone is the same signed-in account; the real boundary is `firestore.rules` +
+  `/api/access`). With no profile set, everything is allowed.
 - **NoAccess** (`src/components/Auth/no-access.tsx`): see SPEC §6. Shown by `AuthGate` and the login
   page for a signed-in non-family account, instead of the old silent sign-out.
 
 ## Not yet built (next stages)
-2. **Deep enforcement** — gate module routes directly (not only the launcher), hide Money amounts where
-   `caps.money` is off, show the greeting/name as the active profile, and the **kids UI** for a child.
+2. **Deep enforcement — route guard done (above).** Still to do: hide Money *amounts* where `caps.money`
+   is off (cross-module masking), show the greeting/name as the active profile, and the **kids UI** for a
+   child.
 3. **Request access flow** — a locked app lets the member ask the head; the head gets a notification and
    approves with a level (View / Add·edit / Full). (Prototype: the family-access artifact.)
 4. **Email invites — delivery is done (mailto); cross-device *access* is not.** The head can now email an
@@ -55,8 +62,12 @@ the signed-in account's. Deciding what each person sees happens on the device.
 - Stage 1: `tsc`, lint and production build clean. Harness (29 Dec 2026): a seeded child profile locks
   Stock/Milk/Money/Gold/Ledger on the launcher and leaves Medicines open; the Family editor shows the
   role presets + per-app override; a non-manager profile sees the "only the head can manage" notice.
-- Not on a real phone yet. The NoAccess + Who's-using paths are gate-level (the harness replaces
-  `AuthGate`), so they were verified by build/types, not a harness screenshot.
+- **Access logic**: `tests/family-access.spec.ts` (runs in CI via `npm test`) — the head opens every app
+  (incl. Ledger), `caps.family` overrides restrictive levels, a child opens only Medicines, no-profile =
+  all allowed, every launcher app has a level in every role (so none ships Hidden by accident), and
+  `moduleIdForPath` maps each guarded route while `/apps` + `/settings` stay ungated.
+- Not on a real phone yet. The NoAccess, Who's-using and route-guard paths are gate-level (the harness
+  replaces `AuthGate`), so they're verified by the logic test + build/types, not a harness screenshot.
 
 ## Open
 - Launcher greeting still uses the Google account name, not the active profile's name (Stage 2).

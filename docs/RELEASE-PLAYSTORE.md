@@ -3,12 +3,20 @@
 First submission is kept lean so the review and the **Data Safety** form are simple.
 
 ## Branches
-- **`release/playstore`** — lean, publish-ready. Everything in `main` **minus** the two file/gallery
-  touch-points in Stock → Add item: the item **image upload** (Firebase Storage) and **"Barcode from a
-  photo"** (gallery picker). Deploy THIS to production before publishing (see "Architecture" below).
+- **`release/playstore`** — lean, publish-ready. It now carries the **family profiles** feature (merged
+  from `main` on 29 Dec 2026: profiles, per-app access, unified email invite, head-never-locked-out,
+  Ledger tunable, the **route guard**) **minus** the two file/gallery touch-points in Stock → Add item:
+  the item **image upload** (Firebase Storage) and **"Barcode from a photo"** (gallery picker). Deploy
+  THIS to production before publishing (see "Architecture" below).
 - **`feature/full-with-file-access`** — the full-featured version (image upload + barcode-from-photo),
   kept to fold back after launch.
-- `main` stays full-featured for now.
+- `main` is full-featured + family, but **with** file access.
+
+## Family access — what's enforced for the store build
+- On-device profiles (`docs/specs/13-family-and-access.md`): launcher lock **and** a route guard, so a
+  locked app can't be reached by its URL either. Not a security boundary — the real boundary is
+  `firestore.rules` (verified-email allowlist in an unreadable `config/access` doc) + `/api/access`
+  (RS256 token check in `src/lib/server-auth.ts`). Access logic covered by `tests/family-access.spec.ts`.
 
 ## What a reviewer sees now
 - **No gallery/file access and no image storage.** The app reads no photos/files and uploads none.
@@ -30,7 +38,9 @@ First submission is kept lean so the review and the **Data Safety** form are sim
 
 ## Data Safety form (what to declare)
 - **Photos/files:** none collected or shared ✅ (that's the point of this branch).
-- **Personal:** email address — collected via Google sign-in, used for sign-in only.
+- **Personal:** email address — collected via Google sign-in, used for sign-in only. Family-member
+  names/emails typed into Settings → Family stay in **this device's local storage** (not uploaded, not
+  shared) — not "collected" in the Data Safety sense.
 - **App activity / other:** the family's stock, milk and money entries are **stored** in Firestore
   (Google Cloud), encrypted in transit, tied to the signed-in account; user can request deletion.
 - A **privacy policy URL is mandatory** — publish one before submitting (the `/terms` + `/privacy`
