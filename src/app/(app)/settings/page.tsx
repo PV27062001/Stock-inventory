@@ -9,7 +9,7 @@ import { Button } from '@/components/ui/button';
 import { Switch } from '@/components/ui/switch';
 import { Label } from '@/components/ui/label';
 import { Input } from '@/components/ui/input';
-import { Moon, User, LogOut, ChevronRight, Plus, Mail, Bell, Check, LayoutGrid, AlarmClock, ShieldCheck, Volume2 } from 'lucide-react';
+import { Moon, User, Users, LogOut, ChevronRight, Plus, Mail, Bell, Check, LayoutGrid, AlarmClock, ShieldCheck, Volume2 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { useUser } from '@/firebase';
@@ -185,6 +185,15 @@ function SettingsPage() {
               <span className="min-w-0 flex-1">
                 <span className="block text-base font-semibold">Reminders</span>
                 <span className="block text-sm text-muted-foreground">நினைவூட்டல்</span>
+              </span>
+              <ChevronRight className="h-5 w-5 shrink-0 text-muted-foreground" aria-hidden />
+            </Link>
+
+            <Link href="/settings/family" className="flex min-h-16 items-center gap-3 px-4 py-3 active:bg-secondary">
+              <IconBadge icon={Users} tone="muted" />
+              <span className="min-w-0 flex-1">
+                <span className="block text-base font-semibold">Family</span>
+                <span className="block text-sm text-muted-foreground">குடும்பம் · profiles & who can use each app</span>
               </span>
               <ChevronRight className="h-5 w-5 shrink-0 text-muted-foreground" aria-hidden />
             </Link>

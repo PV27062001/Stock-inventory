@@ -3,41 +3,33 @@
 import { logger } from '@/lib/logger';
 
 import { useEffect, useState, Suspense } from 'react';
-import { useRouter, useSearchParams } from 'next/navigation';
+import { useRouter } from 'next/navigation';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { VeeduMark } from '@/components/app/veedu-mark';
-import { signInWithGoogle, signOut, UnauthorizedEmailError } from '@/firebase/auth/auth-service';
+import { signInWithGoogle, UnauthorizedEmailError } from '@/firebase/auth/auth-service';
 import { useAuthUser } from '@/firebase/auth/use-auth-user';
 import { BrandLoader } from '@/components/app/brand-loader';
+import { NoAccess } from '@/components/Auth/no-access';
 import { useAccess } from '@/lib/access';
 
 function LoginContent() {
   const { user, loading } = useAuthUser();
   const access = useAccess(user);
   const router = useRouter();
-  const searchParams = useSearchParams();
-  const [error, setError] = useState(
-    searchParams?.get('denied') ? 'This Google account is not allowed to use this app.' : ''
-  );
+  const [error, setError] = useState('');
 
   useEffect(() => {
     if (loading) return;
-
-    if (user) {
-      if (access === 'checking') return;
-      if (access === 'allowed') {
-        router.replace('/');
-      } else {
-        // Handle the case where they logged in via mobile redirect (signInWithRedirect).
-        // They arrive authenticated in Firebase, but aren't allowed. We must sign them out.
-        signOut('/login?denied=1').finally(() => {
-          setError('This Google account is not allowed to use this app.');
-          router.replace('/login?denied=1');
-        });
-      }
-    }
+    // Only an allowed account moves on. A signed-in account that is not in the family falls through
+    // to the NoAccess screen below (it is not bounced or silently signed out).
+    if (user && access === 'allowed') router.replace('/');
   }, [user, loading, access, router]);
+
+  // Includes the redirect sign-in flow: they arrive authenticated but not in the family.
+  if (!loading && user && access === 'denied') {
+    return <NoAccess user={user} />;
+  }
 
   const handleGoogleSignIn = async () => {
     setError('');

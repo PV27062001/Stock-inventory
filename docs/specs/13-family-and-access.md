@@ -1,0 +1,51 @@
+# 13 · Family profiles & access
+
+> New session: read `docs/SPEC.md`, then this file. Design/rationale: `docs/PLATFORM-ARCHITECTURE.md`.
+
+## Purpose
+One family shares the account's data, but each person is a **profile** with a role and **per-app
+access**, so a child sees only their medicines, a teen has no money, etc. Plus a friendly screen for a
+signed-in account that isn't in the family.
+
+On-device profiles are about **simplicity on a shared device, not hard security** — the data is still
+the signed-in account's. Deciding what each person sees happens on the device.
+
+## Stage 1 (29 Dec 2026) — built
+- **Store** `src/lib/family.ts` (localStorage `veedu-family-v1`): `members[]` (`id, name, role, emoji,
+  perms{moduleId→Level}, caps{money,settings,family}`) and `activeId`. `Level` 0–3 = Hidden / View /
+  Add·edit / Full. Roles `manager | adult | teen | child` with `ROLE_DEFAULTS`; access is **per person**
+  and overridable for any role (even Adult). Helpers: `canOpen`, `canEdit`, `hasCap`, `isCustom`,
+  `ensureOwner` (creates the owner's Manager profile on first run, so a single user is unchanged).
+  Hook `src/hooks/use-family.ts` (`useFamily` → members + `active`). With no profiles set, everything
+  is allowed, so nothing breaks.
+- **FamilyGate** (`src/components/family/family-gate.tsx`), wrapped by `AuthGate` after "allowed":
+  ensures the owner profile, and — only when there is more than one profile — shows **"Who's using?"**
+  once per session (shared-tablet step; `sessionStorage veedu-picked`).
+- **Settings → Family** (`/settings/family`): list members (role chip, "You", "Custom" tag), add/edit
+  (name, role presets, a **per-app** Hidden→Full editor that overrides the role, capability switches),
+  remove, and **Switch profile**. Only a profile with `caps.family` (a Manager) can manage; others see
+  a locked notice. Linked from Settings → Options.
+- **Launcher enforcement** (`/apps`): apps the active profile can't open show **locked** (greyed, 🔒,
+  "No access") instead of opening; the opens-first app and the To-do list skip inaccessible apps.
+- **NoAccess** (`src/components/Auth/no-access.tsx`): see SPEC §6. Shown by `AuthGate` and the login
+  page for a signed-in non-family account, instead of the old silent sign-out.
+
+## Not yet built (next stages)
+2. **Deep enforcement** — gate module routes directly (not only the launcher), hide Money amounts where
+   `caps.money` is off, show the greeting/name as the active profile, and the **kids UI** for a child.
+3. **Request access flow** — a locked app lets the member ask the head; the head gets a notification and
+   approves with a level (View / Add·edit / Full). (Prototype: the family-access artifact.)
+4. **Email invites** — invite someone on their own phone; they sign in with Google and join. This needs
+   the real **households** data model (server-side isolation) and is the big backend piece; children
+   stay device-only to avoid Google Play's Families Policy.
+
+## Verify
+- Stage 1: `tsc`, lint and production build clean. Harness (29 Dec 2026): a seeded child profile locks
+  Stock/Milk/Money/Gold/Ledger on the launcher and leaves Medicines open; the Family editor shows the
+  role presets + per-app override; a non-manager profile sees the "only the head can manage" notice.
+- Not on a real phone yet. The NoAccess + Who's-using paths are gate-level (the harness replaces
+  `AuthGate`), so they were verified by build/types, not a harness screenshot.
+
+## Open
+- Launcher greeting still uses the Google account name, not the active profile's name (Stage 2).
+- Direct URL to a locked module is not yet blocked (launcher hides it) — Stage 2.
