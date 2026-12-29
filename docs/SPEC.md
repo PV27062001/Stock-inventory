@@ -310,6 +310,11 @@ AI key on the server. Whenever code reads a new variable, add it in Vercel too.
 - `npm test` (Playwright test runner, no browser) runs the logic tests in `tests/` (reminder rules,
   the API sign-in check).
   Browser tests that need mocked data stay in the harness worktree, never in this repo.
+- **CI (29 Dec 2026):** `.github/workflows/ci.yml` runs typecheck, lint, `npm test` and a production
+  build (placeholder env, no real keys) on every push and PR, so a broken change can't reach `main`
+  — and from there the live site the Android app loads. Browser/mock e2e is not in CI yet (it needs
+  the harness's mock seam brought in-repo behind a test flag); until then it runs by hand in the
+  `ui-capture` worktree (`pw-e2e/`: `functions`, `edge`, `today-flash`, `reminders-app`, speed, …).
 - Web: commit and push to `feature/mobile-app-change` (Preview fails, as expected), then the owner
   deploys production manually.
 - **Before a manual production deploy**, the folder must be clean: `git status` shows nothing, and
