@@ -74,7 +74,11 @@
         <service
             android:name=".ReminderRingService"
             android:exported="false"
-            android:foregroundServiceType="mediaPlayback" />
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Plays the user's scheduled medicine and daily-task reminder alarm and keeps it ringing until the reminder is acknowledged, like an alarm clock." />
+        </service>
     </application>
 
     <!-- Permissions -->
@@ -96,7 +100,8 @@
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
     <uses-permission android:name="android.permission.VIBRATE" />
-    <!-- The ring service plays the reminder sound as a media-playback foreground service. -->
+    <!-- The ring service plays the reminder alarm sound as a special-use foreground service
+         (an alarm/reminder ringer, not a media app). -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
-    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
 </manifest>
