@@ -195,6 +195,8 @@ function SettingsPage() {
             <Link href="/privacy" className="underline">Privacy Policy</Link>
             <span className="mx-2">·</span>
             <Link href="/terms" className="underline">Terms of Use</Link>
+            <span className="mx-2">·</span>
+            <Link href="/delete-account" className="underline">Delete account</Link>
           </p>
         </div>
       </main>
