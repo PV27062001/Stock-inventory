@@ -3,6 +3,7 @@
 import { logger } from '@/lib/logger';
 
 import { useEffect, useState, Suspense } from 'react';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -12,18 +13,24 @@ import { useAuthUser } from '@/firebase/auth/use-auth-user';
 import { BrandLoader } from '@/components/app/brand-loader';
 import { NoAccess } from '@/components/Auth/no-access';
 import { useAccess } from '@/lib/access';
+import { acceptTosLocal, recordTosAcceptance } from '@/lib/consent';
 
 function LoginContent() {
   const { user, loading } = useAuthUser();
   const access = useAccess(user);
   const router = useRouter();
   const [error, setError] = useState('');
+  const [agreed, setAgreed] = useState(false);
 
   useEffect(() => {
     if (loading) return;
     // Only an allowed account moves on. A signed-in account that is not in the family falls through
     // to the NoAccess screen below (it is not bounced or silently signed out).
-    if (user && access === 'allowed') router.replace('/');
+    if (user && access === 'allowed') {
+      // They ticked the box to sign in; record that acceptance centrally, then enter.
+      void recordTosAcceptance(user.uid);
+      router.replace('/');
+    }
   }, [user, loading, access, router]);
 
   // Includes the redirect sign-in flow: they arrive authenticated but not in the family.
@@ -32,7 +39,9 @@ function LoginContent() {
   }
 
   const handleGoogleSignIn = async () => {
+    if (!agreed) return; // the button is disabled, but never sign in without acceptance
     setError('');
+    acceptTosLocal(); // consent is given here, before the account is created
     try {
       await signInWithGoogle();
     } catch (e) {
@@ -72,10 +81,26 @@ function LoginContent() {
           </p>
         )}
         
-        <Button 
-          variant="outline" 
+        <label className="mb-4 flex items-start gap-3 text-left">
+          <input
+            type="checkbox"
+            checked={agreed}
+            onChange={(e) => setAgreed(e.target.checked)}
+            className="mt-0.5 h-5 w-5 shrink-0 accent-[hsl(var(--primary))]"
+            aria-label="I agree to the Terms of Use and Privacy Policy"
+          />
+          <span className="text-sm text-muted-foreground">
+            I agree to the{' '}
+            <Link href="/terms" className="font-medium text-foreground underline">Terms of Use</Link> and{' '}
+            <Link href="/privacy" className="font-medium text-foreground underline">Privacy Policy</Link>.
+          </span>
+        </label>
+
+        <Button
+          variant="outline"
           onClick={handleGoogleSignIn}
-          className="w-full h-12 text-base font-semibold rounded-full border border-border bg-background"
+          disabled={!agreed}
+          className="w-full h-12 text-base font-semibold rounded-full border border-border bg-background disabled:opacity-50"
         >
           <svg className="w-5 h-5 mr-2" viewBox="0 0 48 48" aria-hidden="true">
             <path fill="#FFC107" d="M43.611 20.083H42V20H24v8h11.303c-1.649 4.657-6.08 8-11.303 8-6.627 0-12-5.373-12-12s5.373-12 12-12c3.059 0 5.842 1.154 7.961 3.039l5.657-5.657C34.046 6.053 29.268 4 24 4 12.955 4 4 12.955 4 24s8.955 20 20 20 20-8.955 20-20c0-1.341-.138-2.65-.389-3.917z"/>
@@ -86,12 +111,6 @@ function LoginContent() {
           Sign in with Google
         </Button>
       </Card>
-
-      <p className="mt-6 text-center text-xs text-muted-foreground">
-        <a href="/privacy" className="underline">Privacy Policy</a>
-        <span className="mx-2">·</span>
-        <a href="/terms" className="underline">Terms of Use</a>
-      </p>
     </main>
   );
 }

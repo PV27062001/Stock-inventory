@@ -45,10 +45,13 @@ First submission is kept lean so the review and the **Data Safety** form are sim
   (Google Cloud), encrypted in transit, tied to the signed-in account; user can request deletion.
 - A **privacy policy URL is mandatory** — now **live**: `/privacy` and `/terms` (public, outside the
   sign-in group; middleware only gates `/kirayabook`). Aligned to the lean build (states **no photos/
-  files collected**, on-device profiles, DPDP children note). Store listing URL:
-  `https://amman-samiyana-kadai.vercel.app/privacy`. **TODO(owner):** set a real contact in
-  `src/lib/legal-meta.ts` (`CONTACT_EMAIL`, currently a placeholder) and have a lawyer review before
-  public release — the pages carry a visible "draft" banner until then.
+  files collected**, on-device profiles, DPDP children note). Contact: `lamplightlabs@gmail.com`
+  (`src/lib/legal-meta.ts`). Store listing URL: `https://amman-samiyana-kadai.vercel.app/privacy`.
+- **Acceptance is enforced**: the login screen's sign-in button is disabled until the user ticks
+  "I agree to the Terms of Use and Privacy Policy"; a `ConsentGate` also blocks the app for anyone
+  already signed in who hasn't accepted. Acceptance is kept on-device (`veedu-tos-v1`) and recorded in
+  Firestore (`users/{uid}.tos` = version + timestamp). Bump `TOS_VERSION` (`src/lib/consent.ts`) +
+  `LEGAL_UPDATED` together to force re-acceptance.
 
 ## Architecture — important
 The Android app is a thin Capacitor shell that loads the **live site**

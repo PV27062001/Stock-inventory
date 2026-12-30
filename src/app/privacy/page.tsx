@@ -52,8 +52,8 @@ export default function PrivacyPage() {
           about a child beyond what the family itself enters. Nothing about a child is used for
           advertising, tracking or behavioural monitoring, and the app has no hidden or secret access.</p>
         <p>Under India&apos;s Digital Personal Data Protection Act 2023, processing a child&apos;s data
-          needs a parent or guardian&apos;s verifiable consent. If the app is later opened to more than
-          one family, that consent step and this policy will be reviewed by a lawyer first.</p>
+          needs a parent or guardian&apos;s verifiable consent. The family manager — a parent or
+          guardian — gives that consent by setting up the family and adding the child as a profile.</p>
       </LegalSection>
 
       <LegalSection heading="Your choices and rights">

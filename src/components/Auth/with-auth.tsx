@@ -7,6 +7,7 @@ import { useAuthUser } from '@/firebase/auth/use-auth-user';
 import { ScreenSkeleton } from '@/components/ui/skeleton';
 import { useAccess } from '@/lib/access';
 import { NoAccess } from '@/components/Auth/no-access';
+import { ConsentGate } from '@/components/Auth/consent-gate';
 import { FamilyGate } from '@/components/family/family-gate';
 
 /**
@@ -30,5 +31,10 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
   if (access === 'denied') {
     return <NoAccess user={user} />;
   }
-  return <FamilyGate>{children}</FamilyGate>;
+  // Terms + Privacy must be accepted before the app is entered.
+  return (
+    <ConsentGate user={user}>
+      <FamilyGate>{children}</FamilyGate>
+    </ConsentGate>
+  );
 }
