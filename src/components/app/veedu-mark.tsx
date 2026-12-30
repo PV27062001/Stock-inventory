@@ -58,7 +58,7 @@ export function VeeduMark({ mode = 'static', size = 150 }: { mode?: 'intro' | 'l
   );
 }
 
-/** "Veedu · வீடு · by Sri Amman" under the mark; letters rise one by one in `intro`. */
+/** "Veedu · வீடு" under the mark; letters rise one by one in `intro`. */
 export function VeeduWordmark({ intro = false }: { intro?: boolean }) {
   return (
     <div className={`vd-word text-center ${intro ? 'vd-word-intro' : ''}`}>
@@ -70,7 +70,6 @@ export function VeeduWordmark({ intro = false }: { intro?: boolean }) {
         ))}
       </p>
       <p className="vd-sub mt-1.5 text-[15px] font-bold text-muted-foreground">வீடு</p>
-      <p className="vd-by mt-2.5 text-xs font-semibold text-muted-foreground">by Sri Amman</p>
     </div>
   );
 }

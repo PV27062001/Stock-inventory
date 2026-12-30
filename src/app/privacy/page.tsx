@@ -11,7 +11,7 @@ export default function PrivacyPage() {
   return (
     <LegalShell title="Privacy Policy" subtitle="தனியுரிமைக் கொள்கை" updated={LEGAL_UPDATED}>
       <p>
-        Veedu (&ldquo;the app&rdquo;, by Sri Amman) is a private app a family uses to track its home
+        Veedu (&ldquo;the app&rdquo;) is a private app a family uses to track its home
         stock, medicines, milk, money and bills, and the shop&apos;s ledger. This policy explains what
         data the app keeps, why, and your choices. We keep the app&apos;s data to a minimum and never
         sell it or use it for advertising.

@@ -18,7 +18,7 @@ const config: CapacitorConfig = {
     errorPath: 'index.html',
   },
   android: {
-    appendUserAgent: 'SriAmmanApp',
+    appendUserAgent: 'VeeduApp',
     // Android 15+ draws apps edge to edge, putting the header under the status bar and the
     // bottom nav under the system navigation buttons. 'auto' keeps the page between the bars.
     adjustMarginsForEdgeToEdge: 'auto',

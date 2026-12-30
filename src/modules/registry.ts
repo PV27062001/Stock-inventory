@@ -25,7 +25,7 @@ export interface ModuleDef {
 }
 
 /**
- * Every app in Sri Amman, in launcher order. The launcher, start page, Settings, bottom nav and
+ * Every app in Veedu, in launcher order. The launcher, start page, Settings, bottom nav and
  * module colour all read this list. Adding an app = one entry here, its prefixes in
  * `module-paths.ts`, and a `--module-<id>` colour plus a `data-module` `--app-bar` rule in `globals.css`.
  */

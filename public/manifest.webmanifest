@@ -1,7 +1,7 @@
 {
   "name": "Veedu · வீடு",
   "short_name": "Veedu",
-  "description": "Home stock, medicines, milk, money, gold and power cuts, and the Sri Amman shop ledger, in one app",
+  "description": "Home stock, medicines, milk, money, gold and power cuts, and the shop ledger, in one app",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",

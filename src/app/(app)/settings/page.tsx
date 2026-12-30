@@ -190,7 +190,7 @@ function SettingsPage() {
         </button>
 
         <div className="pb-6 text-center text-muted-foreground">
-          <p className="text-base font-semibold">Veedu · by Sri Amman</p>
+          <p className="text-base font-semibold">Veedu · வீடு</p>
           <p className="mt-2 text-xs">
             <Link href="/privacy" className="underline">Privacy Policy</Link>
             <span className="mx-2">·</span>

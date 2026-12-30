@@ -65,7 +65,7 @@ function LoginContent() {
           <VeeduMark size={88} />
         </div>
         <h1 className="text-4xl font-extrabold tracking-tight text-foreground">Veedu</h1>
-        <p className="mb-2 text-base font-bold text-muted-foreground">வீடு · by Sri Amman</p>
+        <p className="mb-2 text-base font-bold text-muted-foreground">வீடு</p>
         <p className="text-sm text-muted-foreground max-w-sm mx-auto">
           Home stock, medicines, milk, money, gold rates and power cuts, and the shop&apos;s ledger, all in one place.
         </p>

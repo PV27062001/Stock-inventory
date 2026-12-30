@@ -21,7 +21,7 @@ import { moduleScript } from '@/modules/module-paths';
 
 export const metadata: Metadata = {
   title: 'Veedu · வீடு',
-  description: 'Home stock, medicines, milk, money, gold and power cuts, and the Sri Amman shop ledger, in one app',
+  description: 'Home stock, medicines, milk, money, gold and power cuts, and the shop ledger, in one app',
   manifest: '/manifest.webmanifest',
   // iOS ignores SVG home-screen icons, so it gets a PNG; browsers use the SVG / PNG favicon.
   icons: {

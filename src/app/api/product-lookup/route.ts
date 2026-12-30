@@ -41,7 +41,7 @@ function displayName(p: Product): string {
 
 async function fromScanbot(code: string): Promise<string> {
   const res = await fetch(`${SCANBOT}/${code}`, {
-    headers: { 'User-Agent': 'SriAmmanApp/1.0', Accept: 'application/json' },
+    headers: { 'User-Agent': 'VeeduApp/1.0', Accept: 'application/json' },
     signal: AbortSignal.timeout(TIMEOUT_MS),
     next: { revalidate: SCANBOT_CACHE_SECONDS },
   });
@@ -54,7 +54,7 @@ async function fromScanbot(code: string): Promise<string> {
 async function fromOpenFoodFacts(code: string): Promise<string> {
   const fields = 'product_name,product_name_en,abbreviated_product_name,generic_name,generic_name_en,brands,quantity';
   const res = await fetch(`${OPEN_FOOD_FACTS}/${code}.json?fields=${fields}`, {
-    headers: { 'User-Agent': 'SriAmmanApp/1.0' },
+    headers: { 'User-Agent': 'VeeduApp/1.0' },
     signal: AbortSignal.timeout(TIMEOUT_MS),
     next: { revalidate: 86400 },
   });

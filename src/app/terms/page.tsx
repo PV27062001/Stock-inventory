@@ -12,7 +12,7 @@ export default function TermsPage() {
   return (
     <LegalShell title="Terms of Use" subtitle="பயன்பாட்டு விதிமுறைகள்" updated={LEGAL_UPDATED}>
       <p>
-        By using Veedu (&ldquo;the app&rdquo;, by Sri Amman) you agree to these terms. If you do not
+        By using Veedu (&ldquo;the app&rdquo;) you agree to these terms. If you do not
         agree, please do not use the app.
       </p>
 
