@@ -1,8 +1,8 @@
 ext {
     // Android 10+: on older versions Chrome provides the WebView, so the app would break with Chrome disabled.
     minSdkVersion = 29
-    compileSdkVersion = 35
-    targetSdkVersion = 35
+    compileSdkVersion = 36
+    targetSdkVersion = 36
     androidxActivityVersion = '1.9.2'
     androidxAppCompatVersion = '1.7.0'
     androidxCoordinatorLayoutVersion = '1.2.0'
