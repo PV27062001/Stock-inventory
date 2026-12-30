@@ -6,7 +6,7 @@ import type { CapacitorConfig } from '@capacitor/cli';
 const LIVE_URL = 'https://amman-samiyana-kadai.vercel.app';
 
 const config: CapacitorConfig = {
-  appId: 'in.sriamman.app',
+  appId: 'app.lamplight.veedu',
   appName: 'Veedu',
   // Shown only if the live site cannot be loaded (see native-shell/index.html).
   webDir: 'native-shell',
