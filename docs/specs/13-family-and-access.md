@@ -52,11 +52,11 @@ the signed-in account's. Deciding what each person sees happens on the device.
    child.
 3. **Request access flow** — a locked app lets the member ask the head; the head gets a notification and
    approves with a level (View / Add·edit / Full). (Prototype: the family-access artifact.)
-4. **Email invites — delivery is done (mailto); cross-device *access* is not.** The head can now email an
-   invite from the add-member flow, but the invitee actually getting in still depends on the server
-   allow-list (`SRIAMMAN_ALLOWED_EMAILS`) and, for true per-family isolation on their own phone, the real
-   **households** data model (server-side) — the big backend piece. Children stay device-only to avoid
-   Google Play's Families Policy.
+4. **Multi-family households backend** — the real server-side model (in-app invites by email + code/link,
+   join/start-a-family onboarding, belonging to several families and switching, head switches profiles
+   without signing out, non-head locked to self, promote to head). **Now fully designed in
+   `docs/specs/14-households.md`** (supersedes this item). The current mailto-based "email invite" and the
+   on-device single-family model above are the interim; households replace them. Build after launch.
 
 ## Verify
 - Stage 1: `tsc`, lint and production build clean. Harness (29 Dec 2026): a seeded child profile locks
