@@ -46,16 +46,10 @@ function LoginContent() {
       await signInWithGoogle();
     } catch (e) {
       logger.error(e);
-      // TEMP(diagnostic): surface the real native error so we can see the Google sign-in failure
-      // reason on the device (the app loads the live site, so this shows without a new APK).
-      const detail =
-        e && typeof e === 'object'
-          ? `${('code' in e ? `[${(e as { code?: unknown }).code}] ` : '')}${(e as { message?: unknown }).message ?? JSON.stringify(e)}`
-          : String(e);
       setError(
         e instanceof UnauthorizedEmailError
           ? 'This Google account is not allowed to use this app.'
-          : `Sign-in failed. ${detail}`
+          : 'Sign-in failed. Please try again.'
       );
     }
   };

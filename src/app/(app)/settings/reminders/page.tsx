@@ -189,7 +189,7 @@ function RemindersPage() {
         {available === false && (
           <div className="rounded-3xl bg-card p-5">
             <p className="font-medium text-foreground">Reminders need the Veedu app 1.7 or newer on the phone</p>
-            <p className="mt-1 text-base text-muted-foreground">நினைவூட்டல்களுக்கு போனில் ஸ்ரீ அம்மன் செயலி 1.7 தேவை</p>
+            <p className="mt-1 text-base text-muted-foreground">நினைவூட்டல்களுக்கு போனில் வீடு செயலி 1.7 தேவை</p>
             <p className="mt-2 text-sm text-muted-foreground">You can still set your choices here. They are used once the app is updated.</p>
           </div>
         )}
