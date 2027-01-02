@@ -80,6 +80,13 @@ direct document gets — no collection scans, no mega-JSON parse.
    (multiple heads allowed).
 8. **Remove / leave**: delete the member doc + the `memberships` entry.
 
+> **Phase 1 built (2 Jan 2027, `feature/households`):** the target rules live in
+> **`firestore.households.rules`** (kept separate from the live `firestore.rules` until cutover), the
+> data-model types + path builders in **`src/lib/households.ts`**, and **`tests-rules/households.rules.test.mjs`**
+> proves the rules on the Firebase emulator — **21 cases, all passing** (start-own, non-member denied,
+> non-head can't read other members, email + code joins, self-grant head/caps blocked, expired code
+> blocked, last-head guard, shared data member-only, user/invite isolation).
+
 ## 4. Security (Firestore rules, outline)
 - `users/{uid}`: read/write only by that `uid`.
 - `families/{fid}`: **read** if `request.auth.uid in headUids` **or** `exists(members/$(request.auth.uid))`;
@@ -133,5 +140,7 @@ flag.
 - **New screens** (onboarding prompt, invite-by-email, invite-code/link + WhatsApp share, family switcher,
   head profile switcher, promote/remove): **Needs HTML prototype approval** before building.
 - **Needs legal check**: DPDP child-consent wording.
-- Nothing here is built yet. Build order when approved: data model + rules → onboarding/join → invites
-  (email + code) → switch family → head profile-switch → promote/remove → migration.
+- Build order: **✅ data model + rules (Phase 1)** → onboarding/join → invites (email + code) → switch
+  family → head profile-switch → promote/remove → migration (last). On `feature/households`; nothing
+  reaches `main`/prod until the whole thing — including the migration — is proven, because the live
+  site updates the parents' app instantly.

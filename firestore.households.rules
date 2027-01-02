@@ -1,0 +1,101 @@
+rules_version = '2';
+
+// TARGET rules for the households model (docs/specs/14-households.md). Kept separate from the live
+// firestore.rules until cutover, so editing it never touches production. Tested on the emulator by
+// tests-rules/households.rules.test.mjs.
+//
+// Access model (replaces the single SRIAMMAN_ALLOWED_EMAILS allowlist):
+//   - Anyone signed in with a VERIFIED email can use the app and start their own family.
+//   - A family's data is readable/writable only by its members/heads (server-side isolation).
+//   - Member PROFILE docs: a head reads all; a non-head reads ONLY their own (can't see/switch others).
+//   - Joining a family creates your own member doc, gated by a matching email invite or a valid code.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() { return request.auth != null && request.auth.token.email_verified == true; }
+    function uid() { return request.auth.uid; }
+    function mail() { return request.auth.token.email.lower(); }
+
+    function familyData(fid) { return get(/databases/$(database)/documents/families/$(fid)).data; }
+    function isHead(fid) {
+      return signedIn()
+        && exists(/databases/$(database)/documents/families/$(fid))
+        && uid() in familyData(fid).headUids;
+    }
+    function isMember(fid) { return signedIn() && exists(/databases/$(database)/documents/families/$(fid)/members/$(uid())); }
+    function inFamily(fid) { return isHead(fid) || isMember(fid); }
+
+    // The invite (if any) for this signed-in user's verified email.
+    function hasEmailInvite(fid) {
+      return exists(/databases/$(database)/documents/invites_by_email/$(mail()))
+        && get(/databases/$(database)/documents/invites_by_email/$(mail())).data.familyId == fid;
+    }
+    // A code the client references on join; valid if it points at this family, not revoked, not expired.
+    function codeData(code) { return get(/databases/$(database)/documents/invites_by_code/$(code)).data; }
+    function codeOk(fid, code) {
+      return exists(/databases/$(database)/documents/invites_by_code/$(code))
+        && codeData(code).familyId == fid
+        && codeData(code).revoked == false
+        && codeData(code).expiresAt > request.time;
+    }
+    // a non-head editing their own member doc may only touch UX fields, never role/perms/caps.
+    function notEscalating() {
+      return request.resource.data.role == resource.data.role
+        && request.resource.data.perms == resource.data.perms
+        && request.resource.data.caps == resource.data.caps;
+    }
+
+    // --- user record: memberships + active pointers. Only the owner. ---
+    match /users/{userId} {
+      allow read, write: if signedIn() && userId == uid();
+      match /{document=**} { allow read, write: if signedIn() && userId == uid(); }
+    }
+
+    // --- families ---
+    match /families/{fid} {
+      allow read: if inFamily(fid);
+      // start your own family: you must be the sole head
+      allow create: if signedIn()
+        && request.resource.data.headUids == [uid()]
+        && request.resource.data.name is string
+        && request.resource.data.name.size() <= 80;
+      // heads edit; last-head guard keeps at least one head
+      allow update: if isHead(fid) && request.resource.data.headUids.size() >= 1;
+      allow delete: if isHead(fid);
+
+      // member PROFILE docs (id == uid for account members)
+      match /members/{mid} {
+        allow read: if isHead(fid) || (signedIn() && mid == uid());
+        allow update, delete: if isHead(fid) || (signedIn() && mid == uid() && notEscalating());
+        // join: create your OWN member doc, gated by a valid invite; you cannot self-grant head/family cap
+        allow create: if signedIn() && mid == uid()
+          && request.resource.data.uid == uid()
+          && request.resource.data.caps.family == false
+          && request.resource.data.role != 'head'
+          && ( hasEmailInvite(fid)
+               || (request.resource.data.viaCode is string && codeOk(fid, request.resource.data.viaCode)) );
+      }
+
+      // shared household DATA moves under the family; any member may read/write it.
+      match /data/{document=**} {
+        allow read, write: if inFamily(fid);
+      }
+    }
+
+    // --- invites ---
+    match /invites_by_email/{inviteEmail} {
+      allow read, delete: if signedIn() && inviteEmail == mail();          // the invitee accepts/declines
+      allow create, update: if isHead(request.resource.data.familyId);      // a head of the target family
+      allow delete: if isHead(resource.data.familyId);
+    }
+
+    match /invites_by_code/{code} {
+      allow read: if signedIn();                                            // you already have the code
+      allow create, update: if isHead(request.resource.data.familyId);
+      allow delete: if isHead(resource.data.familyId);
+    }
+
+    // everything else denied
+    match /{document=**} { allow read, write: if false; }
+  }
+}
